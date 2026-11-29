@@ -25,7 +25,8 @@ The same run writes the RRG (relative rotation graph) data (data/rrg_stocks.json
   RS-Ratio    = 100 + z-score of the 10-week average of RS, over the last 26 weeks          (above 100: the relative trend is strong)
   RS-Momentum = 100 + z-score of the 4-week change in RS-Ratio, over the last 26 weeks      (above 100: the relative trend is speeding up)
   Quadrants: Leading (both above 100), Weakening (ratio above, momentum below), Lagging (both below), Improving (ratio below, momentum above).
-  {"updated", "asof", "universe", "benchmark", "weeks": [last 13 week-end dates], "rows": [[symbol, name, market, category, [13 RS-Ratios], [13 RS-Momentums]], ...]}
+  {"updated", "asof", "universe", "benchmark", "weeks": [last 13 week-end dates], "rows": [[symbol, name, market, category, [13 RS-Ratios], [13 RS-Momentums]], ...],
+   "skipped": [[symbol, name, why it is not in the RRG], ...]}
   (The JdK RS-Ratio of the original RRG is a proprietary formula; this is the usual open approximation of it.)
 Usage:  python scan_dw.py            (all three)       python scan_dw.py stocks india_etf
 """
@@ -64,6 +65,7 @@ WEIGHTS = [float(x) for x in os.environ.get("DWQ_WEIGHTS", "10,20,30,40").split(
 RRG_SMOOTH = int(os.environ.get("RRG_SMOOTH", 10))      # weeks averaged in the RS line before it is normalised
 RRG_ZWIN = int(os.environ.get("RRG_ZWIN", 26))          # weeks of history used for the z-scores
 RRG_LAG = int(os.environ.get("RRG_LAG", 4))             # weeks over which the momentum (change in RS-Ratio) is measured
+RRG_GAP_WEEKS = int(os.environ.get("RRG_GAP_WEEKS", 3))  # a thinly traded security may miss up to this many weeks in a row; its last price is carried across them
 RRG_TAIL = int(os.environ.get("RRG_TAIL", 12))          # weeks of tail kept (the file holds RRG_TAIL + 1 points per security)
 
 
@@ -276,8 +278,8 @@ def rrg_values(wk, bench_wk, smooth=RRG_SMOOTH, zwin=RRG_ZWIN, lag=RRG_LAG):
 
 def weekly(df, bser):
     """Weekly closes (the last close of each week) of df and the benchmark, and the date of the last trading day of each week."""
-    wk = df.resample("W-FRI").last()
-    bw = bser.reindex(df.index).ffill().resample("W-FRI").last()
+    wk = df.resample("W-FRI").last().ffill(limit=RRG_GAP_WEEKS)
+    bw = bser.reindex(df.index).ffill().resample("W-FRI").last().ffill(limit=RRG_GAP_WEEKS)
     last_day = df.index.to_series().resample("W-FRI").last()
     keep = wk.index[wk.notna().any(axis=1)]
     return wk.loc[keep], bw.loc[keep], last_day.loc[keep]
@@ -330,7 +332,8 @@ def bench_series(ticker, newest=None, min_rows=300):
 
 
 def load_prices(uni):
-    series = {}
+    """({symbol: daily closes}, {symbol: reason it was left out})"""
+    series, dropped = {}, {}
     t_start = time.time()
     for i in range(0, len(uni), CHUNK):
         part = uni[i:i + CHUNK]
@@ -338,19 +341,26 @@ def load_prices(uni):
         data = download([u[0] for u in part])
         if data is None:
             print("   chunk gave no data")
+            for ysym, sym, name in part:
+                dropped[sym] = "the price download for its batch failed (Yahoo gave no data); it is tried again at the next run"
             continue
         for ysym, sym, name in part:
             try:
                 s = close_of(data, ysym).dropna()
             except Exception:
+                dropped[sym] = f"Yahoo has no price data for {ysym}"
                 continue
             if len(s) >= MIN_BARS:
                 ix = pd.DatetimeIndex(s.index)
                 s = pd.Series(s.to_numpy(float), index=(ix.tz_localize(None) if ix.tz is not None else ix).normalize())
                 series[sym] = s[~s.index.duplicated(keep="last")]
+            elif len(s) == 0:
+                dropped[sym] = f"Yahoo has no price data for {ysym}"
+            else:
+                dropped[sym] = f"only {len(s)} daily prices on Yahoo (needs {MIN_BARS})"
         time.sleep(1.0)
     print(f"  download finished in {(time.time() - t_start) / 60:.1f} min: {len(series)} of {len(uni)} securities have enough history", flush=True)
-    return series
+    return series, dropped
 
 
 def build_one(uid):
@@ -359,13 +369,16 @@ def build_one(uid):
     uni, meta = build_universe(uid)
     names = {u[1]: str(u[2]) if u[2] is not None and u[2] == u[2] else u[1] for u in uni}
     print("Universe:", len(uni))
-    series = load_prices(uni)
+    series, skipped = load_prices(uni)
     if len(series) < 30:
         raise RuntimeError(f"too little price data came back ({len(series)} securities)")
     df = pd.DataFrame(series).sort_index()
     newest = df.index.max()
     last_valid = df.apply(lambda c: c.last_valid_index())
     keep = [c for c in df.columns if (newest - last_valid[c]).days <= STALE_DAYS and df[c].notna().sum() >= MIN_BARS]
+    for c in df.columns:
+        if c not in keep:
+            skipped[c] = f"its last price is {(newest - last_valid[c]).days} days old (it last traded on {last_valid[c].date()})"
     df = df[keep].ffill(limit=5)
     print("Ranked securities:", len(keep), "| days:", len(df), "|", df.index[0].date(), "to", df.index[-1].date(), flush=True)
     mc = lambda c: list(meta.get(c, ("", "")))                      # [market, category] (blank for stocks)
@@ -398,13 +411,24 @@ def build_one(uid):
             n_pts = RRG_TAIL + 1
             r_t, m_t = ratio.iloc[-n_pts:], mom.iloc[-n_pts:]
             ok_cols = [c for c in wk.columns if np.isfinite(r_t[c].iloc[-1]) and np.isfinite(m_t[c].iloc[-1])]
+            need = (RRG_SMOOTH - 1) + (RRG_ZWIN - 1) + RRG_LAG + (RRG_ZWIN - 1) + 1       # weeks of unbroken prices behind the latest point
+            for c in wk.columns:
+                if c in ok_cols:
+                    continue
+                have = int(wk[c].notna().sum()); first = wk[c].first_valid_index()
+                if have < need:
+                    skipped[c] = f"only {have} weeks of price history (the RRG needs {need})"
+                else:
+                    missing = int(wk[c].iloc[-need:].isna().sum())
+                    skipped[c] = f"its weekly prices have gaps ({missing} weeks without a price in the last {need}; short gaps of up to {RRG_GAP_WEEKS} weeks are bridged)"
             if len(ok_cols) < 5:
-                raise RuntimeError(f"only {len(ok_cols)} securities have {RRG_SMOOTH + RRG_ZWIN + RRG_ZWIN + RRG_LAG}+ weeks of history ({len(wk)} weeks of data)")
+                raise RuntimeError(f"only {len(ok_cols)} securities have {need}+ weeks of unbroken history ({len(wk)} weeks of data)")
             fmt = lambda v: None if not np.isfinite(v) else round(float(v), 2)
             g_rows = sorted(([c, names.get(c, c)] + mc(c) + [[fmt(v) for v in r_t[c]], [fmt(v) for v in m_t[c]]] for c in ok_cols), key=lambda r: r[0])
             weeks = [str(d.date()) for d in last_day.iloc[-n_pts:]]
             size = write_json(os.path.join(OUT_DIR, f"rrg_{uid}.json"), {"updated": stamp, "asof": str(newest.date()), "universe": label, "benchmark": bname, "n": len(g_rows),
-                              "params": {"smooth": RRG_SMOOTH, "zwin": RRG_ZWIN, "lag": RRG_LAG}, "weeks": weeks, "rows": g_rows})
+                              "params": {"smooth": RRG_SMOOTH, "zwin": RRG_ZWIN, "lag": RRG_LAG, "need_weeks": need}, "weeks": weeks, "rows": g_rows,
+                              "skipped": sorted(([c, names.get(c, c), why] for c, why in skipped.items() if c not in {r[0] for r in g_rows}), key=lambda r: r[0])})
             print(f"Done RRG {label}: {len(g_rows)} securities, {len(weeks)} weeks ({weeks[0]} to {weeks[-1]}) vs {bname} | {size // 1024} KB", flush=True)
         except Exception as e:
             problem(f"{label}: RRG failed: {type(e).__name__}: {e}")

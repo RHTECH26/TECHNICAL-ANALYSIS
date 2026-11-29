@@ -883,6 +883,8 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
         <button type="button" class="echip" id="rrg-clear" style="align-self:flex-end;">Clear pins</button>
       </div>
       <div class="rrg-pins" id="rrg-pins"></div>
+      <div class="rrg-banner" id="rrg-banner" style="display:none;"></div>
+      <div class="rrg-skipmatch" id="rrg-skipmatch" style="display:none;"></div>
       <div class="rrg-chartbox"><canvas id="rrg-chart"></canvas><div class="rrg-msg" id="rrg-msg"></div></div>
       <div class="rrg-hint" id="rrg-hint"></div>
       <div class="mp-sub" style="margin-top:18px;">Table <span class="sm" id="rrg-count"></span></div>
@@ -900,6 +902,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
         </table>
       </div>
       <div style="margin-top:10px;"><button type="button" class="echip" id="rrg-more" style="display:none;">Show more</button></div>
+      <div id="rrg-notshown"></div>
     </div>
   </div>
 </section>
@@ -3042,6 +3045,16 @@ html[data-locked="1"]{overflow:hidden;}
 #rrg-table tbody tr{cursor:pointer;}
 #rrg-table tbody tr.pinned td{background:rgba(255,153,51,0.10);}
 @media (max-width:760px){ .rrg-chartbox{height:460px;} }
+.rrg-banner{display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-top:12px; padding:10px 14px; border-radius:10px; background:rgba(255,153,51,0.10); border:1px solid rgba(255,153,51,0.35); font-size:12.5px; color:var(--ink-soft); line-height:1.5;}
+.rrg-banner b{color:var(--ink);}
+.rrg-skipmatch{margin-top:10px; padding:10px 14px; border-radius:10px; background:rgba(230,88,79,0.10); border:1px solid rgba(230,88,79,0.35); font-size:12.5px; color:var(--ink-soft); line-height:1.6;}
+.rrg-skipmatch b{color:var(--ink);}
+.rrg-def{margin-top:16px;}
+.rrg-def summary{cursor:pointer; font-size:12px; font-weight:700; color:var(--saffron);}
+.rrg-skip{max-height:340px; overflow:auto; margin-top:8px; border:1px solid var(--line); border-radius:10px; background:var(--surface);}
+.rrg-skip table{width:100%; min-width:0; border:none; font-size:12px;}
+#panel-rs .rrg-skip td{text-align:left; padding:6px 12px; vertical-align:top;}
+#panel-rs .rrg-skip td:first-child{white-space:nowrap;}
 </style>
 
 <script>
@@ -4369,6 +4382,29 @@ html[data-locked="1"]{overflow:hidden;}
     var mv = MOVES[st.move];
     return x.ev.some(function(e){ return e.ago < st.weeks && e.from === mv[0] && e.to === mv[1]; });
   }
+  var TREE_CACHE = null;
+  function getTree(){
+    if(TREE_CACHE) return TREE_CACHE;
+    if(window.TREE && window.TREE.length) return (TREE_CACHE = window.TREE);
+    var sc = document.scripts, i, m;
+    for(i = 0; i < sc.length; i++){
+      var t = sc[i].textContent;
+      if(t && t.indexOf('var TREE') > -1){ m = /var\s+TREE\s*=\s*(\[[\s\S]*?\]);\s*\n/.exec(t); if(m){ try{ return (TREE_CACHE = JSON.parse(m[1])); }catch(e){} } }
+    }
+    return (TREE_CACHE = []);
+  }
+  // every security of the list that has no point on the graph, with the reason
+  function notShown(j){
+    if(j._ns) return j._ns;
+    var have = {}, out = [], listed = {};
+    j.rows.forEach(function(r){ have[r[0]] = 1; });
+    (j.skipped || []).forEach(function(r){ if(!have[r[0]]){ out.push({sym:r[0], name:r[1], why:r[2]}); listed[r[0]] = 1; } });
+    if(j === CACHE.india_etf){        // data made before the reasons were recorded: the ETFs missing from the file are found from the page's own list
+      getTree().forEach(function(a){ if(!have[a.t] && !listed[a.t]) out.push({sym:a.t, name:a.sub, why:'not in the data file (it was made before the reasons were recorded): run the “Update RS Rankings and RRG” action again and the reason will be listed'}); });
+    }
+    out.sort(function(a, b){ return a.sym < b.sym ? -1 : 1; });
+    return (j._ns = out);
+  }
   function pinSet(){ return PINS[uni] || (PINS[uni] = {}); }
   function compute(){
     var j = CACHE[uni]; if(!j) return null;
@@ -4507,6 +4543,26 @@ html[data-locked="1"]{overflow:hidden;}
     $('rrg-hint').innerHTML = 'Chart shows <b>' + c.shown.length + '</b> of ' + c.filtered.length.toLocaleString('en-US') + ' matching' + (hidden > 0 ? ' (the ' + c.shown.length + ' that have rotated furthest from the centre; the rest are in the table)' : '') +
       (st.centre === 'median' ? ' · centred on the median security of the list, not on the benchmark' : '') + (many ? ' · only the 12 strongest and your pins are labelled' : '') + ' · click a dot or a table row to pin it and follow its tail' + (c.pinned.length ? ' · ★ = pinned' : '');
   }
+  function renderBanner(c){
+    var b = $('rrg-banner'), hidden = c.filtered.length - c.shown.length;
+    if(hidden > 0){
+      b.style.display = 'flex';
+      b.innerHTML = '<span>The chart shows the <b>' + c.shown.length + '</b> that have rotated furthest, out of <b>' + c.filtered.length.toLocaleString('en-US') + '</b> matching. The other ' + hidden.toLocaleString('en-US') + ' are in the table below, or type a name in the search box to plot it.</span><button type="button" class="echip" id="rrg-showall">Plot all ' + c.filtered.length.toLocaleString('en-US') + '</button>';
+      $('rrg-showall').onclick = function(){ st.top = 0; $('rrg-top').value = '0'; update(); };
+    } else { b.style.display = 'none'; b.innerHTML = ''; }
+  }
+  function renderNotShown(c){
+    var ns = notShown(c.j), q = $('rrg-search').value.trim().toLowerCase(), box = $('rrg-notshown'), sm = $('rrg-skipmatch');
+    var hit = q ? ns.filter(function(x){ return (x.sym + ' ' + x.name).toLowerCase().indexOf(q) > -1; }) : [];
+    if(hit.length){
+      sm.style.display = 'block';
+      sm.innerHTML = hit.slice(0, 6).map(function(x){ return '<b>' + esc(x.sym) + '</b> ' + esc(x.name) + ' is <b>not in the RRG</b>: ' + esc(x.why) + '.'; }).join('<br>') + (hit.length > 6 ? '<br>…and ' + (hit.length - 6) + ' more in the list under the table.' : '');
+    } else { sm.style.display = 'none'; sm.innerHTML = ''; }
+    if(!ns.length){ box.innerHTML = ''; return; }
+    var open = box.querySelector('details') && box.querySelector('details').open;
+    box.innerHTML = '<details class="rrg-def"' + (open || hit.length ? ' open' : '') + '><summary>Not in the RRG: ' + ns.length.toLocaleString('en-US') + ' of the ' + (c.j.n + ns.length).toLocaleString('en-US') + ' in this list (an RRG point needs ' + ((c.j.params && c.j.params.need_weeks) || 64) + ' weeks of unbroken weekly prices)</summary>' +
+      '<div class="rrg-skip"><table><tbody>' + (hit.length ? hit : ns).slice(0, 400).map(function(x){ return '<tr><td><b>' + esc(x.sym) + '</b> <span style="color:var(--muted);">' + esc(x.name) + '</span></td><td>' + esc(x.why) + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+  }
   function togglePin(sym){ var p = pinSet(); if(p[sym]) delete p[sym]; else p[sym] = 1; update(); }
   function update(){
     var c = compute();
@@ -4514,10 +4570,10 @@ html[data-locked="1"]{overflow:hidden;}
       drawChart(null); $('rrg-msg').textContent = 'No RRG data for this universe yet.';
       $('rrg-body').innerHTML = ''; $('rrg-count').textContent = ''; $('rrg-hint').textContent = ''; $('rrg-pins').innerHTML = '';
       document.querySelectorAll('#rrg-quads .echip').forEach(function(b){ b.textContent = b.dataset.q === 'all' ? 'All' : b.dataset.q; b.setAttribute('aria-pressed', st.quad === b.dataset.q ? 'true' : 'false'); });
-      $('rrg-more').style.display = 'none';
+      $('rrg-more').style.display = 'none'; $('rrg-banner').style.display = 'none'; $('rrg-skipmatch').style.display = 'none'; $('rrg-notshown').innerHTML = '';
       return;
     }
-    renderChips(c); renderPins(c); drawChart(c); renderTable(c); renderHint(c);
+    renderChips(c); renderPins(c); drawChart(c); renderTable(c); renderHint(c); renderBanner(c); renderNotShown(c);
   }
   function header(){
     var j = CACHE[uni]; if(!j) return;
