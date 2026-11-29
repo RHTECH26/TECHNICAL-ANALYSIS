@@ -849,7 +849,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
       <div class="tm-datarow"><span class="tm-dot" id="rrg-dot"></span><span id="rrg-status">Loading…</span></div>
       <div class="rrg-controls">
         <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;">Universe
-          <select id="rrg-uni" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer; max-width:240px;"><option value="stocks">Indian Stocks</option><option value="global_etf">Global ETFs</option><option value="india_etf" selected>Indian ETFs</option></select></label>
+          <select id="rrg-uni" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer; max-width:240px;"><option value="stocks">Indian Stocks</option><option value="global_etf">Global ETFs</option><option value="india_etf" selected>Indian ETFs</option><option value="nifty_indices">Nifty Indices</option></select></label>
         <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;">Compared with
           <span id="rrg-bench" style="padding:8px 2px; font-size:13px; color:var(--ink); font-weight:700;">Nifty 500</span></label>
         <label id="rrg-mktw" style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;"><span id="rrg-mkt-l">Market</span><select id="rrg-mkt" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer; max-width:240px;"><option value="">All markets</option></select></label>
@@ -4311,7 +4311,7 @@ html[data-locked="1"]{overflow:hidden;}
   function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   var uni = 'india_etf', CACHE = {}, started = false, chart = null, PINS = {};
   var st = {quad:'all', move:'any', weeks:4, top:25, tail:8, centre:'bench', sortKey:'dist', asc:false, limit:200};
-  var BENCH = {stocks:'Nifty 500', india_etf:'Nifty 500', global_etf:'Nasdaq Composite'};
+  var BENCH = {stocks:'Nifty 500', india_etf:'Nifty 500', global_etf:'Nasdaq Composite', nifty_indices:'Nifty 500'};
   var QCOL = {Leading:'#2e9e5b', Weakening:'#e0b000', Lagging:'#d64545', Improving:'#3b82c4'};
   var MOVES = {turn:['Lagging', 'Improving'], 'break':['Improving', 'Leading'], fade:['Leading', 'Weakening'], down:['Weakening', 'Lagging']};
   document.querySelectorAll('.rs-subnav button[data-rsub="rrg"]').forEach(function(b){ b.addEventListener('click', function(){ started = true; load(); }); });
@@ -4365,8 +4365,8 @@ html[data-locked="1"]{overflow:hidden;}
     } else {
       var rs = j ? ranked(j) : [];
       var cnt = function(k){ var o = {}; rs.forEach(function(x){ if(x[k]) o[x[k]] = (o[x[k]] || 0) + 1; }); return Object.keys(o).sort().map(function(v){ return [v, v + ' (' + o[v] + ')']; }); };
-      $('rrg-mkt-l').textContent = 'Market'; $('rrg-cat-l').textContent = 'Category'; $('rrg-mktw').style.display = uni === 'global_etf' ? 'flex' : 'none';
-      m.innerHTML = opts('All markets', cnt('mkt')); c.innerHTML = opts('All categories', cnt('cat'));
+      $('rrg-mkt-l').textContent = 'Market'; $('rrg-cat-l').textContent = uni === 'nifty_indices' ? 'Type of index' : 'Category'; $('rrg-mktw').style.display = uni === 'global_etf' ? 'flex' : 'none';
+      m.innerHTML = opts('All markets', cnt('mkt')); c.innerHTML = opts(uni === 'nifty_indices' ? 'All types' : 'All categories', cnt('cat'));
     }
   }
   function keep(x){
@@ -4490,7 +4490,7 @@ html[data-locked="1"]{overflow:hidden;}
     chart = new Chart($('rrg-chart'), {type:'scatter', data:{datasets:datasets}, plugins:[quadPlugin, labelPlugin],
       options:{responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode:'nearest', intersect:true},
         plugins:{legend:{display:false}, tooltip:{callbacks:{
-          title:function(it){ var r = it[0].raw; return r.sym + ' · ' + r.name; },
+          title:function(it){ var r = it[0].raw; return r.sym + (r.name ? ' · ' + r.name : ''); },
           label:function(it){ var r = it.raw; return ['RS-Ratio ' + r.rx.toFixed(2) + ' · RS-Momentum ' + r.ry.toFixed(2), r.q + (r.week ? ' · week ending ' + r.week : '')]; }}}},
         scales:{x:{min:100 - ext, max:100 + ext, title:{display:true, text:(st.centre === 'median' ? 'RS-Ratio  (relative trend, vs the median security)' : 'RS-Ratio  (relative trend)') + '  →', color:mut}, ticks:{color:mut, maxTicksLimit:9}, grid:{color:line}},
                 y:{min:100 - ext, max:100 + ext, title:{display:true, text:(st.centre === 'median' ? 'RS-Momentum  (speed of the trend, vs the median security)' : 'RS-Momentum  (speed of the trend)') + '  →', color:mut}, ticks:{color:mut, maxTicksLimit:9}, grid:{color:line}}},
@@ -4520,7 +4520,7 @@ html[data-locked="1"]{overflow:hidden;}
     Object.keys(labels).forEach(function(k){ document.querySelector('#rrg-head th[data-k="' + k + '"]').textContent = labels[k] + (st.sortKey === k ? (st.asc ? ' ▲' : ' ▼') : ''); });
     var shownRows = list.slice(0, st.limit);
     $('rrg-body').innerHTML = shownRows.map(function(x){
-      return '<tr class="' + (pins[x.sym] ? 'pinned' : '') + '" data-sym="' + esc(x.sym) + '"><td class="name">' + (pins[x.sym] ? '★ ' : '') + '<span style="font-weight:700; color:var(--ink);">' + esc(x.sym) + '</span> <span style="color:var(--muted); font-size:12px;">' + esc(x.name) + '</span></td>' +
+      return '<tr class="' + (pins[x.sym] ? 'pinned' : '') + '" data-sym="' + esc(x.sym) + '"><td class="name">' + (pins[x.sym] ? '★ ' : '') + '<span style="font-weight:700; color:var(--ink);">' + esc(x.sym) + '</span>' + (String(x.name).toUpperCase() === String(x.sym).toUpperCase() ? '' : ' <span style="color:var(--muted); font-size:12px;">' + esc(x.name) + '</span>') + '</td>' +
         '<td><span class="rrg-q ' + x.cur + '">' + x.cur + '</span></td><td class="rt ' + (x.r >= 100 ? 'up' : 'down') + '">' + x.r.toFixed(2) + '</td><td class="rt ' + (x.m >= 100 ? 'up' : 'down') + '">' + x.m.toFixed(2) + '</td>' +
         '<td class="rt">' + x.dist.toFixed(2) + '</td><td>' + lastMove(x) + '</td></tr>';
     }).join('') || '<tr><td colspan="6" style="color:var(--muted); padding:18px;">No securities match these filters.</td></tr>';
@@ -4578,7 +4578,7 @@ html[data-locked="1"]{overflow:hidden;}
   function header(){
     var j = CACHE[uni]; if(!j) return;
     $('rrg-asof').textContent = 'week ending ' + j.weeks[j.weeks.length - 1] + ' · updated ' + j.updated;
-    $('rrg-status').textContent = j.universe + ' · ' + j.n.toLocaleString('en-US') + ' securities · weekly data';
+    $('rrg-status').textContent = j.universe + ' · ' + j.n.toLocaleString('en-US') + (uni === 'nifty_indices' ? ' indices' : ' securities') + ' · weekly data' + (uni === 'nifty_indices' ? ' · source: NSE’s daily index files' : '');
     $('rrg-dot').className = 'tm-dot live'; $('rrg-bench').textContent = j.benchmark || BENCH[uni];
   }
   function load(){
@@ -4590,7 +4590,7 @@ html[data-locked="1"]{overflow:hidden;}
       var changed = !CACHE[u] || CACHE[u].updated !== j.updated; CACHE[u] = j;
       if(uni === u && changed){ if(first) fillFilters(); header(); update(); }
     }).catch(function(err){
-      if(uni === u && !CACHE[u]){ $('rrg-status').textContent = (err && err.name === 'SyntaxError') ? 'data/rrg_' + u + '.json exists but is damaged (it is not valid JSON). Run the “Update RS Rankings and RRG” action again.' : 'data/rrg_' + u + '.json has not been created yet. In GitHub open Actions → “Update RS Rankings and RRG” and check that its “' + (u === 'global_etf' ? 'global' : 'indian') + '” job finished with a green tick (use Run workflow if it has not run).'; $('rrg-dot').className = 'tm-dot'; update(); }
+      if(uni === u && !CACHE[u]){ $('rrg-status').textContent = (err && err.name === 'SyntaxError') ? 'data/rrg_' + u + '.json exists but is damaged (it is not valid JSON). Run the “Update RS Rankings and RRG” action again.' : (u === 'nifty_indices' ? 'data/rrg_nifty_indices.json has not been created yet. In GitHub open Actions → “Update Nifty Indices RRG” and run it with Run workflow (check its log if it shows a red cross).' : 'data/rrg_' + u + '.json has not been created yet. In GitHub open Actions → “Update RS Rankings and RRG” and check that its “' + (u === 'global_etf' ? 'global' : 'indian') + '” job finished with a green tick (use Run workflow if it has not run).'); $('rrg-dot').className = 'tm-dot'; update(); }
     });
   }
 

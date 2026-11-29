@@ -363,6 +363,36 @@ def load_prices(uni):
     return series, dropped
 
 
+def make_rrg(df, bser, names, mc, label, bname, stamp, newest, skipped):
+    """The RRG file contents for one list of securities. df: daily closes (days x securities), bser: the benchmark's daily closes,
+    names: {symbol: name}, mc: symbol -> [market, category], skipped: {symbol: reason} (securities already left out earlier; this adds the ones that
+    still have no point). Shared by the stocks / ETFs run and by the Nifty indices run, so every list uses the same calculation."""
+    wk, bw, last_day = weekly(df, bser)
+    ratio, mom = rrg_values(wk, bw)
+    n_pts = RRG_TAIL + 1
+    r_t, m_t = ratio.iloc[-n_pts:], mom.iloc[-n_pts:]
+    ok_cols = [c for c in wk.columns if np.isfinite(r_t[c].iloc[-1]) and np.isfinite(m_t[c].iloc[-1])]
+    need = (RRG_SMOOTH - 1) + (RRG_ZWIN - 1) + RRG_LAG + (RRG_ZWIN - 1) + 1       # weeks of unbroken prices behind the latest point
+    for c in wk.columns:
+        if c in ok_cols:
+            continue
+        have = int(wk[c].notna().sum())
+        if have < need:
+            skipped[c] = f"only {have} weeks of price history (the RRG needs {need})"
+        else:
+            missing = int(wk[c].iloc[-need:].isna().sum())
+            skipped[c] = f"its weekly prices have gaps ({missing} weeks without a price in the last {need}; short gaps of up to {RRG_GAP_WEEKS} weeks are bridged)"
+    if len(ok_cols) < 5:
+        raise RuntimeError(f"only {len(ok_cols)} securities have {need}+ weeks of unbroken history ({len(wk)} weeks of data)")
+    fmt = lambda v: None if not np.isfinite(v) else round(float(v), 2)
+    g_rows = sorted(([c, names.get(c, c)] + mc(c) + [[fmt(v) for v in r_t[c]], [fmt(v) for v in m_t[c]]] for c in ok_cols), key=lambda r: r[0])
+    weeks = [str(d.date()) for d in last_day.iloc[-n_pts:]]
+    done = {r[0] for r in g_rows}
+    return {"updated": stamp, "asof": str(newest.date()), "universe": label, "benchmark": bname, "n": len(g_rows),
+            "params": {"smooth": RRG_SMOOTH, "zwin": RRG_ZWIN, "lag": RRG_LAG, "need_weeks": need}, "weeks": weeks, "rows": g_rows,
+            "skipped": sorted(([c, names.get(c, c), why] for c, why in skipped.items() if c not in done), key=lambda r: r[0])}
+
+
 def build_one(uid):
     label = UNIVERSES[uid]
     print(f"\n===== {label} =====", flush=True)
@@ -406,30 +436,9 @@ def build_one(uid):
             problem(f"{label}: DW quant failed: {type(e).__name__}: {e}")
         # ---- the RRG (relative rotation graph) ----
         try:
-            wk, bw, last_day = weekly(df, bser)
-            ratio, mom = rrg_values(wk, bw)
-            n_pts = RRG_TAIL + 1
-            r_t, m_t = ratio.iloc[-n_pts:], mom.iloc[-n_pts:]
-            ok_cols = [c for c in wk.columns if np.isfinite(r_t[c].iloc[-1]) and np.isfinite(m_t[c].iloc[-1])]
-            need = (RRG_SMOOTH - 1) + (RRG_ZWIN - 1) + RRG_LAG + (RRG_ZWIN - 1) + 1       # weeks of unbroken prices behind the latest point
-            for c in wk.columns:
-                if c in ok_cols:
-                    continue
-                have = int(wk[c].notna().sum()); first = wk[c].first_valid_index()
-                if have < need:
-                    skipped[c] = f"only {have} weeks of price history (the RRG needs {need})"
-                else:
-                    missing = int(wk[c].iloc[-need:].isna().sum())
-                    skipped[c] = f"its weekly prices have gaps ({missing} weeks without a price in the last {need}; short gaps of up to {RRG_GAP_WEEKS} weeks are bridged)"
-            if len(ok_cols) < 5:
-                raise RuntimeError(f"only {len(ok_cols)} securities have {need}+ weeks of unbroken history ({len(wk)} weeks of data)")
-            fmt = lambda v: None if not np.isfinite(v) else round(float(v), 2)
-            g_rows = sorted(([c, names.get(c, c)] + mc(c) + [[fmt(v) for v in r_t[c]], [fmt(v) for v in m_t[c]]] for c in ok_cols), key=lambda r: r[0])
-            weeks = [str(d.date()) for d in last_day.iloc[-n_pts:]]
-            size = write_json(os.path.join(OUT_DIR, f"rrg_{uid}.json"), {"updated": stamp, "asof": str(newest.date()), "universe": label, "benchmark": bname, "n": len(g_rows),
-                              "params": {"smooth": RRG_SMOOTH, "zwin": RRG_ZWIN, "lag": RRG_LAG, "need_weeks": need}, "weeks": weeks, "rows": g_rows,
-                              "skipped": sorted(([c, names.get(c, c), why] for c, why in skipped.items() if c not in {r[0] for r in g_rows}), key=lambda r: r[0])})
-            print(f"Done RRG {label}: {len(g_rows)} securities, {len(weeks)} weeks ({weeks[0]} to {weeks[-1]}) vs {bname} | {size // 1024} KB", flush=True)
+            payload = make_rrg(df, bser, names, mc, label, bname, stamp, newest, skipped)
+            size = write_json(os.path.join(OUT_DIR, f"rrg_{uid}.json"), payload)
+            print(f"Done RRG {label}: {payload['n']} securities, {len(payload['weeks'])} weeks ({payload['weeks'][0]} to {payload['weeks'][-1]}) vs {bname} | {size // 1024} KB", flush=True)
         except Exception as e:
             problem(f"{label}: RRG failed: {type(e).__name__}: {e}")
     # ---- the Point & Figure matrix: the slowest part, so it comes last ----
