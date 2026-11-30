@@ -1,4 +1,4 @@
-name: Update Nifty Indices RRG
+name: Update Nifty Indices
 
 on:
   schedule:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   indices:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,7 +31,7 @@ jobs:
         run: |
           git config user.name  "github-actions"
           git config user.email "actions@github.com"
-          FILES="data/rrg_nifty_indices.json data/idx_history.json"
+          FILES="data/rrg_nifty_indices.json data/dwq_nifty_indices.json data/dw_nifty_indices.json data/rs_nifty_indices.json data/idx_history.json"
           mkdir -p /tmp/keep
           for f in $FILES; do cp -f "$f" /tmp/keep/ 2>/dev/null || true; git add "$f" 2>/dev/null || true; done
           git diff --staged --quiet || git commit -q -m "Update Nifty indices RRG"
