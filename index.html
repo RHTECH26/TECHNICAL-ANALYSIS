@@ -738,7 +738,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
 
     <div style="display:flex; flex-wrap:wrap; gap:18px 26px; align-items:flex-end; margin:10px 0 4px;">
       <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;">Universe
-        <select id="rs-uni" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="global" selected>Global ETFs</option><option value="inetf">Indian ETFs</option><option value="istock">Indian Stocks</option></select></label>
+        <select id="rs-uni" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="global" selected>Global ETFs</option><option value="inetf">Indian ETFs</option><option value="istock">Indian Stocks</option><option value="nindex">Nifty Indices</option></select></label>
       <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;">Benchmark
         <select id="rs-bench" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="IXIC" selected>Nasdaq Composite</option><option value="GSPC">S&amp;P 500</option><option value="NSEI">Nifty 50</option><option value="CRSLDX">Nifty 500</option></select></label>
       <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;">High date
@@ -770,7 +770,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
         <select id="rs-dir" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="-1" selected>Highest first</option><option value="1">Lowest first</option></select></label>
       <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;" id="rs-mktw">Market
         <select id="rs-mkt" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="">All</option><option>US</option><option>Canada</option><option>Korea</option><option>India</option><option>Germany</option><option>Australia</option><option>Japan</option><option>UK</option><option>Brazil</option><option>Hong Kong</option><option>Other</option></select></label>
-      <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;" id="rs-catw">Category
+      <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;" id="rs-catw"><span id="rs-cat-l">Category</span>
         <select id="rs-cat" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="">All</option><option>Broad Market</option><option>Country &amp; Regional</option><option>Factor &amp; Strategy</option><option>Sector</option><option>Thematic &amp; Industry</option><option>Commodities</option><option>Fixed Income</option><option>Other</option></select></label>
       <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;" id="rs-volw">Min avg volume
         <input type="number" id="rs-vol" value="10000" min="0" step="1000" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px;" style="width:110px;"></label>
@@ -799,7 +799,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
       <div class="tm-datarow"><span class="tm-dot" id="dw-dot"></span><span id="dw-status">Loading…</span></div>
       <div style="display:flex; flex-wrap:wrap; gap:14px 22px; align-items:flex-end; margin:12px 0 10px;">
         <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;">Universe
-          <select id="dw-uni" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="stocks" selected>Indian Stocks</option><option value="global_etf">Global ETFs</option><option value="india_etf">Indian ETFs</option></select></label>
+          <select id="dw-uni" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="stocks" selected>Indian Stocks</option><option value="global_etf">Global ETFs</option><option value="india_etf">Indian ETFs</option><option value="nifty_indices">Nifty Indices</option></select></label>
         <label id="dw-mktw" style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;"><span id="dw-mkt-l">Market</span><select id="dw-mkt" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer; max-width:230px;"><option value="">All markets</option></select></label>
         <label id="dw-catw" style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;"><span id="dw-cat-l">Category</span><select id="dw-cat" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer; max-width:230px;"><option value="">All categories</option></select></label>
         <input type="text" id="dw-search" class="gtm-search-input" placeholder="Search by symbol or name…" style="flex:1; min-width:200px; max-width:380px; margin-bottom:0;" />
@@ -823,7 +823,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
       <div class="tm-datarow"><span class="tm-dot" id="dwq-dot"></span><span id="dwq-status">Loading…</span></div>
       <div style="display:flex; flex-wrap:wrap; gap:14px 22px; align-items:flex-end; margin:12px 0 6px;">
         <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;">Universe
-          <select id="dwq-uni" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="stocks">Indian Stocks</option><option value="global_etf">Global ETFs</option><option value="india_etf" selected>Indian ETFs</option></select></label>
+          <select id="dwq-uni" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer;"><option value="stocks">Indian Stocks</option><option value="global_etf">Global ETFs</option><option value="india_etf" selected>Indian ETFs</option><option value="nifty_indices">Nifty Indices</option></select></label>
         <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;">Compared with
           <span id="dwq-bench" style="padding:8px 2px; font-size:13px; color:var(--ink); font-weight:700;">Nifty 500</span></label>
         <label id="dwq-mktw" style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;"><span id="dwq-mkt-l">Market</span><select id="dwq-mkt" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; cursor:pointer; max-width:230px;"><option value="">All markets</option></select></label>
@@ -2418,6 +2418,12 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
         IN_ETFS.forEach(function(m){ var pr=h[m.t]; if(pr&&pr.length>40){ out.push({t:m.t,n:m.n,cat:m.cat,vol:m.vol||0,mkt:'India',s:toSeries(pr),cur:'₹'}); } });
         return {items:out,hist:h,updated:null};
       });
+    } else if(u==='nindex'){
+      p=getJSON(['data/rs_nifty_indices.json']).then(function(j){
+        var out=[], dates=j.dates;
+        j.stocks.forEach(function(x){ var k=0; for(var i=0;i<x.c.length;i++){ if(x.c[i]!=null) k++; } if(k>40) out.push({t:x.s,n:x.n,cat:'',vol:0,mkt:'India',s:{d:dates,c:x.c},cur:''}); });
+        return {items:out,updated:j.updated};
+      });
     } else {
       p=getJSON(['data/rs_stocks.json']).then(function(j){
         var out=[], dates=j.dates;
@@ -2449,7 +2455,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   function friOnOrBefore(date){ var d=new Date(date+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+2)%7)); return d.toISOString().slice(0,10); }
   function weekNo(w0,fri){ return Math.round((Date.parse(fri+'T00:00:00Z')-Date.parse(w0+'T00:00:00Z'))/604800000); }
   function lastIdx(c){ for(var i=c.length-1;i>=0;i--){ if(c[i]!=null) return i; } return -1; }
-  function isOld(u,date){ var ds=DAILY_START[u]; return !!ds && date<ds; }
+  function isOld(u,date){ var ds=DAILY_START[u]; return u!=='nindex' && !!ds && date<ds; }
   // price of one fund/stock on a date: exact daily close if the date is inside the daily window, else the weekly close
   function priceItem(it,date,u){
     if(!isOld(u,date)){ var i=idxOnOrBefore(it.s.d,date); return i<0?null:it.s.c[i]; }
@@ -2541,6 +2547,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
     uni.items.forEach(function(it){
       if(u==='global'){ if(mkt&&it.mkt!==mkt) return; if(cat&&it.cat!==cat) return; if(it.vol<vol) return; }
       if(u==='inetf'){ if(cat&&it.cat!==cat) return; if(it.vol<vol) return; }
+      if(u==='nindex'){ if(cat&&it.n!==cat) return; }
       if(u==='istock'){ if(iset&&!iset.has(it.t)) return; if(sset&&!sset.has(it.t)) return; }
       var m=metrics(it,hd,ld,u); if(!m) return;
       if(m.chh==null&&m.chl==null) return;               // did not exist on either date
@@ -2550,6 +2557,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
       if(bh) nH++; if(bl) nL++; if(bh&&bl) nB++;
       all.push({it:it,m:m,exh:exh,exl:exl,bh:bh,bl:bl});
     });
+    if(u==='nindex' && total===0){ failMsg('NSE’s daily index files in this view start on '+(DAILY_START[u]||'?')+'. Pick dates after that.'); return; }
     var rows=all.filter(function(r){
       if(show==='h'&&!r.bh) return false; if(show==='l'&&!r.bl) return false; if(show==='both'&&!(r.bh&&r.bl)) return false;
       if(q&&(r.it.t+' '+r.it.n).toLowerCase().indexOf(q)<0) return false;
@@ -2651,12 +2659,14 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
     var u=$('rs-uni').value;
     $('rs-mktw').style.display=u==='global'?'':'none';
     $('rs-catw').style.display=u==='istock'?'none':'';
-    $('rs-volw').style.display=u==='istock'?'none':'';
+    $('rs-volw').style.display=(u==='istock'||u==='nindex')?'none':'';
+    $('rs-cat-l').textContent=u==='nindex'?'Type of index':'Category';
     $('rs-idxw').style.display=u==='istock'?'flex':'none';
     $('rs-secw').style.display=u==='istock'?'flex':'none';
     var cs=$('rs-cat');
     if(u==='inetf'){ cs.innerHTML='<option value="">All</option><option>Broad Market</option><option>Factor &amp; Strategy</option><option>Sector &amp; Thematic</option>'; }
     else if(u==='global'){ cs.innerHTML=GLOBAL_CAT_HTML; }
+    else if(u==='nindex'){ cs.innerHTML='<option value="">All</option><option>Broad Market</option><option>Sectoral</option><option>Thematic</option><option>Strategy</option><option>Other</option>'; $('rs-bench').value='CRSLDX'; }
     cs.value='';
     if(u==='inetf') $('rs-vol').value=0; else if(u==='global') $('rs-vol').value=10000;
   }
@@ -2677,7 +2687,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
       dateHelp();
       var last=bench.s.d[bench.s.d.length-1];
       $('rs-asof').textContent=(uni.updated?'updated '+uni.updated+' · ':'')+'latest close '+last;
-      readyMsg=uni.items.length.toLocaleString('en-US')+' '+(u==='istock'?'stocks':'ETFs')+' with recent price history · benchmark '+bench.name+(DAILY_START[u]?' · exact daily closes from '+DAILY_START[u]+', weekly before that':'');
+      readyMsg=uni.items.length.toLocaleString('en-US')+' '+(u==='istock'?'stocks':u==='nindex'?'indices':'ETFs')+' with recent price history · benchmark '+bench.name+(DAILY_START[u]?' · exact daily closes from '+DAILY_START[u]+', weekly before that':'');
       setStatus(readyMsg,true);
       rememberTag(u);
       if(u==='istock'){
@@ -2687,7 +2697,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
         });
       } else compute();
     }).catch(function(){
-      setStatus(u==='istock'?'data/rs_stocks.json not found — run the "Update Relative Strength Data" action first':('data/'+(u==='global'?'global-etf-history.json':'etf-history.json')+' not found — run the "Update ETF data" action first'),false);
+      setStatus(u==='nindex'?'data/rs_nifty_indices.json not found — run the "Update Nifty Indices" action first':u==='istock'?'data/rs_stocks.json not found — run the "Update Relative Strength Data" action first':('data/'+(u==='global'?'global-etf-history.json':'etf-history.json')+' not found — run the "Update ETF data" action first'),false);
     });
   }
   function start(){
@@ -2695,7 +2705,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
     applyUniverseUI();
     refresh(true);
   }
-  $('rs-uni').addEventListener('change',function(){ applyUniverseUI(); refresh(false); });
+  $('rs-uni').addEventListener('change',function(){ applyUniverseUI(); refresh($('rs-uni').value==='nindex'); });
   $('rs-bench').addEventListener('change',function(){ refresh(true); });
   ['rs-hd','rs-ld'].forEach(function(id){ $(id).addEventListener('change',function(){ dateHelp(); compute(); }); });
   ['rs-show','rs-mkt','rs-cat','rs-rows','rs-index','rs-sector'].forEach(function(id){ $(id).addEventListener('change',compute); });
@@ -2718,6 +2728,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   });
   $('rs-export').addEventListener('click',function(){
     if(!view.length){ alert('Nothing to export - change the filters first.'); return; }
+    if($('rs-uni').value==='nindex'){ alert('TradingView symbols for NSE indices are not the same as their names, so the watchlist export is not available for this universe.'); return; }
     var u=$('rs-uni').value, seen={}, list=[];
     view.forEach(function(r){ var t=tvSym(u,r.it.t); if(!seen[t]){ seen[t]=1; list.push(t); } });
     if(list.length>1000){ list=list.slice(0,1000); alert('A TradingView watchlist holds up to 1,000 symbols, so the first 1,000 were exported.'); }
@@ -2731,7 +2742,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   function tagOf(file){
     return fetch(file,{method:'HEAD',cache:'no-cache'}).then(function(r){ return r.ok ? ((r.headers.get('etag')||'')+(r.headers.get('last-modified')||'')) : ''; }).catch(function(){ return ''; });
   }
-  function dataFiles(u){ return [u==='global'?'data/global-etf-history.json':u==='inetf'?'data/etf-history.json':'data/rs_stocks.json','data/rs_benchmarks.json']; }
+  function dataFiles(u){ return [u==='global'?'data/global-etf-history.json':u==='inetf'?'data/etf-history.json':u==='nindex'?'data/rs_nifty_indices.json':'data/rs_stocks.json','data/rs_benchmarks.json']; }
   function rememberTag(u){ Promise.all(dataFiles(u).map(tagOf)).then(function(t){ fileTags[u]=t.join('|'); }); }
   setInterval(function(){
     if(document.hidden || !started || !$('panel-rs').classList.contains('active')) return;
@@ -4143,8 +4154,8 @@ html[data-locked="1"]{overflow:hidden;}
     } else {
       var rs = j ? ranked(j) : [];
       var cnt = function(k){ var o = {}; rs.forEach(function(x){ if(x[k]) o[x[k]] = (o[x[k]] || 0) + 1; }); return Object.keys(o).sort().map(function(v){ return [v, v + ' (' + o[v] + ')']; }); };
-      $('dw-mkt-l').textContent = 'Market'; $('dw-cat-l').textContent = 'Category'; $('dw-mktw').style.display = uni === 'global_etf' ? 'flex' : 'none';
-      m.innerHTML = opts('All markets', cnt('mkt')); c.innerHTML = opts('All categories', cnt('cat'));
+      $('dw-mkt-l').textContent = 'Market'; $('dw-cat-l').textContent = uni === 'nifty_indices' ? 'Type of index' : 'Category'; $('dw-mktw').style.display = uni === 'global_etf' ? 'flex' : 'none';
+      m.innerHTML = opts('All markets', cnt('mkt')); c.innerHTML = opts(uni === 'nifty_indices' ? 'All types' : 'All categories', cnt('cat'));
     }
   }
   function keep(x){
@@ -4178,7 +4189,7 @@ html[data-locked="1"]{overflow:hidden;}
   function header(){
     var j = CACHE[uni]; if(!j) return;
     $('dw-asof').textContent = 'as of ' + j.asof + ' close · updated ' + j.updated;
-    $('dw-status').textContent = j.universe + ' · ' + j.n.toLocaleString('en-US') + ' securities ranked';
+    $('dw-status').textContent = j.universe + ' · ' + j.n.toLocaleString('en-US') + (uni === 'nifty_indices' ? ' indices' : ' securities') + ' ranked';
     $('dw-dot').className = 'tm-dot live';
   }
   function load(){
@@ -4190,7 +4201,7 @@ html[data-locked="1"]{overflow:hidden;}
       var changed = !CACHE[u] || CACHE[u].updated !== j.updated; CACHE[u] = j;
       if(uni === u && changed){ if(first) fillFilters(); header(); render(); }
     }).catch(function(err){
-      if(uni === u && !CACHE[u]){ $('dw-status').textContent = (err && err.name === 'SyntaxError') ? 'data/dw_' + u + '.json exists but is damaged (it is not valid JSON). Run the “Update RS Rankings and RRG” action again.' : 'data/dw_' + u + '.json not found yet. Run the “Update RS Rankings and RRG” action in GitHub (Actions tab) once.'; $('dw-dot').className = 'tm-dot'; render(); }
+      if(uni === u && !CACHE[u]){ $('dw-status').textContent = (err && err.name === 'SyntaxError') ? 'data/dw_' + u + '.json exists but is damaged (it is not valid JSON). Run the “Update RS Rankings and RRG” action again.' : (u === 'nifty_indices' ? 'data/dw_nifty_indices.json not found yet. Run the “Update Nifty Indices” action in GitHub (Actions tab) once.' : 'data/dw_' + u + '.json not found yet. Run the “Update RS Rankings and RRG” action in GitHub (Actions tab) once.'); $('dw-dot').className = 'tm-dot'; render(); }
     });
   }
   $('dw-uni').addEventListener('change', function(){ uni = this.value; sortKey = 'rank'; asc = true; load(); });
@@ -4239,8 +4250,8 @@ html[data-locked="1"]{overflow:hidden;}
     } else {
       var rs = j ? ranked(j) : [];
       var cnt = function(k){ var o = {}; rs.forEach(function(x){ if(x[k]) o[x[k]] = (o[x[k]] || 0) + 1; }); return Object.keys(o).sort().map(function(v){ return [v, v + ' (' + o[v] + ')']; }); };
-      $('dwq-mkt-l').textContent = 'Market'; $('dwq-cat-l').textContent = 'Category'; $('dwq-mktw').style.display = uni === 'global_etf' ? 'flex' : 'none';
-      m.innerHTML = opts('All markets', cnt('mkt')); c.innerHTML = opts('All categories', cnt('cat'));
+      $('dwq-mkt-l').textContent = 'Market'; $('dwq-cat-l').textContent = uni === 'nifty_indices' ? 'Type of index' : 'Category'; $('dwq-mktw').style.display = uni === 'global_etf' ? 'flex' : 'none';
+      m.innerHTML = opts('All markets', cnt('mkt')); c.innerHTML = opts(uni === 'nifty_indices' ? 'All types' : 'All categories', cnt('cat'));
     }
   }
   function keep(x){
@@ -4281,7 +4292,7 @@ html[data-locked="1"]{overflow:hidden;}
   function header(){
     var j = CACHE[uni]; if(!j) return;
     $('dwq-asof').textContent = 'as of ' + j.asof + ' close · updated ' + j.updated;
-    $('dwq-status').textContent = j.universe + ' · ' + j.n.toLocaleString('en-US') + ' securities ranked';
+    $('dwq-status').textContent = j.universe + ' · ' + j.n.toLocaleString('en-US') + (uni === 'nifty_indices' ? ' indices' : ' securities') + ' ranked';
     $('dwq-dot').className = 'tm-dot live';
   }
   function load(){
@@ -4293,7 +4304,7 @@ html[data-locked="1"]{overflow:hidden;}
       var changed = !CACHE[u] || CACHE[u].updated !== j.updated; CACHE[u] = j;
       if(uni === u && changed){ if(first) fillFilters(); header(); render(); }
     }).catch(function(err){
-      if(uni === u && !CACHE[u]){ $('dwq-status').textContent = (err && err.name === 'SyntaxError') ? 'data/dwq_' + u + '.json exists but is damaged (it is not valid JSON). Run the “Update RS Rankings and RRG” action again.' : 'data/dwq_' + u + '.json not found yet. Run the “Update RS Rankings and RRG” action in GitHub (Actions tab) once.'; $('dwq-dot').className = 'tm-dot'; render(); }
+      if(uni === u && !CACHE[u]){ $('dwq-status').textContent = (err && err.name === 'SyntaxError') ? 'data/dwq_' + u + '.json exists but is damaged (it is not valid JSON). Run the “Update RS Rankings and RRG” action again.' : (u === 'nifty_indices' ? 'data/dwq_nifty_indices.json not found yet. Run the “Update Nifty Indices” action in GitHub (Actions tab) once.' : 'data/dwq_' + u + '.json not found yet. Run the “Update RS Rankings and RRG” action in GitHub (Actions tab) once.'); $('dwq-dot').className = 'tm-dot'; render(); }
     });
   }
   $('dwq-uni').addEventListener('change', function(){ uni = this.value; sortKey = 'rank'; asc = true; load(); });
@@ -4590,7 +4601,7 @@ html[data-locked="1"]{overflow:hidden;}
       var changed = !CACHE[u] || CACHE[u].updated !== j.updated; CACHE[u] = j;
       if(uni === u && changed){ if(first) fillFilters(); header(); update(); }
     }).catch(function(err){
-      if(uni === u && !CACHE[u]){ $('rrg-status').textContent = (err && err.name === 'SyntaxError') ? 'data/rrg_' + u + '.json exists but is damaged (it is not valid JSON). Run the “Update RS Rankings and RRG” action again.' : (u === 'nifty_indices' ? 'data/rrg_nifty_indices.json has not been created yet. In GitHub open Actions → “Update Nifty Indices RRG” and run it with Run workflow (check its log if it shows a red cross).' : 'data/rrg_' + u + '.json has not been created yet. In GitHub open Actions → “Update RS Rankings and RRG” and check that its “' + (u === 'global_etf' ? 'global' : 'indian') + '” job finished with a green tick (use Run workflow if it has not run).'); $('rrg-dot').className = 'tm-dot'; update(); }
+      if(uni === u && !CACHE[u]){ $('rrg-status').textContent = (err && err.name === 'SyntaxError') ? 'data/rrg_' + u + '.json exists but is damaged (it is not valid JSON). Run the “Update RS Rankings and RRG” action again.' : (u === 'nifty_indices' ? 'data/rrg_nifty_indices.json has not been created yet. In GitHub open Actions → “Update Nifty Indices” and run it with Run workflow (check its log if it shows a red cross).' : 'data/rrg_' + u + '.json has not been created yet. In GitHub open Actions → “Update RS Rankings and RRG” and check that its “' + (u === 'global_etf' ? 'global' : 'indian') + '” job finished with a green tick (use Run workflow if it has not run).'); $('rrg-dot').className = 'tm-dot'; update(); }
     });
   }
 

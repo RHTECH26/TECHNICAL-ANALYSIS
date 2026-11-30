@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """
-RRG (relative rotation graph) of the NSE / Nifty indices.
+The NSE / Nifty indices as a universe for every relative strength view of the site.
 
 Source: the file NSE publishes every trading day with the closing value of ALL its indices ("All Indices Daily Close"):
     https://nsearchives.nseindia.com/content/indices/ind_close_all_DDMMYYYY.csv      (no login; weekends and holidays return 404)
-One file is fetched per trading day and the closes are kept in data/idx_history.json, so after the first run (about two years of files)
-only the newest day or two are downloaded.
+One file is fetched per trading day and the closes are kept in data/idx_history.json (about six years), so after the first run only the newest
+day or two are downloaded.
 
-Writes data/rrg_nifty_indices.json in the same shape as the other RRG files (the calculation is the same function the stocks and ETFs use:
-scan_dw.make_rrg), compared with the Nifty 500, plus the list of indices that are NOT on the graph with the reason.
-Debt, volatility, hybrid, leveraged and similar non-equity indices are left out and listed with that reason.
+Writes, for the Nifty 500 as the benchmark (debt, volatility, hybrid, leveraged and similar non-equity indices are left out):
+  data/rrg_nifty_indices.json   the RRG tab            (same calculation as stocks and ETFs: scan_dw.make_rrg)
+  data/dwq_nifty_indices.json   the DW Quant tab        (scan_dw.make_dwq)
+  data/dw_nifty_indices.json    the DW P&F tab          (scan_dw.make_dw)
+  data/rs_nifty_indices.json    the Momentum tab        ({"dates": [...], "stocks": [{"s": name, "n": type, "cat": type, "c": [closes]}]}, the layout of rs_stocks.json)
+The RRG, DW Quant and DW P&F use the last two years, like the other universes; Momentum gets the whole history so the dates can go back as far as it goes.
 
-Settings (environment): IDX_BASE (the folder the files are in), IDX_DAYS (calendar days of history, default 800), IDX_WORKERS, OUT_DIR, IDX_TODAY (a date, for tests).
+Settings (environment): IDX_BASE (the folder the files are in), IDX_DAYS (calendar days of history, default 2300), IDX_WORKERS, OUT_DIR, IDX_TODAY (a date, for tests).
 Exit code 1 if anything is wrong, so the GitHub job turns red instead of silently leaving a stale file.
 """
 import os, sys, re, csv, io, json, time, urllib.request, urllib.error
@@ -24,12 +27,14 @@ import pandas as pd
 import scan_dw as dw                      # the RRG calculation, the strict JSON writer and the problem list are shared
 
 BASE = os.environ.get("IDX_BASE", "https://nsearchives.nseindia.com/content/indices/")
-DAYS = int(os.environ.get("IDX_DAYS", 800))
+DAYS = int(os.environ.get("IDX_DAYS", 2300))
 WORKERS = int(os.environ.get("IDX_WORKERS", 6))
 OUT_DIR = os.environ.get("OUT_DIR", "data")
 CACHE = os.path.join(OUT_DIR, "idx_history.json")
 BENCH_KEY = "nifty 500"
 STALE_DAYS = 7
+WINDOW_DAYS = 730                         # the last two years, as for the stocks and ETFs
+OLD_DAYS = 60                             # a file older than this that cannot be read is skipped, not an error
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", "Accept": "text/csv,*/*"}
 
 # ---------------------------------------------------------------- which indices, and what kind
@@ -91,7 +96,10 @@ def fetch_day(d):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
                 text = r.read().decode("utf-8", "ignore")
-            return "ok", parse_csv(text)
+            try:
+                return "ok", parse_csv(text)
+            except ValueError as e:
+                return "bad", str(e)                  # downloaded, but not in the layout expected: no use retrying
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return "none", None
@@ -124,15 +132,21 @@ def update(df, holidays, display, today):
     start = today - timedelta(days=DAYS)
     want = [d for d in pd.bdate_range(start, today) if str(d.date()) not in holidays and d not in df.index]
     print(f"  history: {len(df)} days kept | to fetch: {len(want)} days ({'first run: about two years of files' if len(df) == 0 else 'the newest days'})", flush=True)
-    got, errs, none = {}, [], []
+    got, errs, none, bad = {}, [], [], []
     with ThreadPoolExecutor(max_workers=WORKERS) as ex:
         for d, (status, val) in zip(want, ex.map(lambda x: fetch_day(x), want)):
             if status == "ok":
                 got[d] = val
             elif status == "none":
                 none.append(d)
+            elif status == "bad" and (today - d).days > OLD_DAYS:
+                bad.append((d, val))                  # an old file in another layout: skipped
             else:
                 errs.append((d, val))
+    if bad:
+        print(f"  {len(bad)} old files could not be read and were skipped (for example {bad[0][0]:%d %b %Y}: {bad[0][1]})", flush=True)
+        for d, _ in bad:
+            holidays.add(str(d.date()))
     for d in none:
         if (today - d).days > 3:                 # a missing file for a recent day may just not be published yet: it is tried again next run
             holidays.add(str(d.date()))
@@ -149,7 +163,7 @@ def update(df, holidays, display, today):
         df = df.sort_index()
     keep_from = today - timedelta(days=DAYS + 30)
     df = df[df.index >= pd.Timestamp(keep_from)]
-    return df, holidays, display, {"wanted": len(want), "ok": len(got), "none": len(none), "errors": errs}
+    return df, holidays, display, {"wanted": len(want), "ok": len(got), "none": len(none), "errors": errs, "bad": len(bad)}
 
 
 # ---------------------------------------------------------------- main
@@ -197,15 +211,46 @@ def main():
     cat = {c: classify(c) for c in cols}
     ist = datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
     stamp = ist.strftime("%d %b %Y, %H:%M IST")
+    win = df[df.index >= newest - pd.Timedelta(days=WINDOW_DAYS)]            # the last two years, as for the stocks and ETFs
+    wbser = win[bname].dropna()
+    meta = lambda c: ["", cat.get(c, classify(c))]
+    nm = {c: "" for c in df.columns}
+    # ---- the RRG ----
     try:
-        payload = dw.make_rrg(df[cols].ffill(limit=5), bser, {c: "" for c in df.columns}, lambda c: ["", cat[c]], "Nifty Indices", bname, stamp, newest, skipped)
+        payload = dw.make_rrg(win[cols].ffill(limit=5), wbser, nm, meta, "Nifty Indices", bname, stamp, newest, skipped)
         size = dw.write_json(os.path.join(OUT_DIR, "rrg_nifty_indices.json"), payload)
         counts = {k: sum(1 for r in payload["rows"] if r[3] == k) for k in sorted(set(cat.values()))}
         print(f"Done RRG Nifty Indices: {payload['n']} indices, {len(payload['weeks'])} weeks ({payload['weeks'][0]} to {payload['weeks'][-1]}) vs {bname} | {size // 1024} KB | {counts}", flush=True)
     except Exception as e:
         dw.problem(f"the RRG of the indices failed: {type(e).__name__}: {e}")
+    # ---- DW quant and DW Point & Figure: the equity indices with a full two years, the benchmark included ----
+    rank_cols = [c for c in [bname] + cols if win[c].notna().sum() >= dw.MIN_BARS]
+    rank_df = win[rank_cols].ffill(limit=5)
+    try:
+        payload = dw.make_dwq(rank_df, wbser, nm, meta, "Nifty Indices", bname, stamp, newest)
+        size = dw.write_json(os.path.join(OUT_DIR, "dwq_nifty_indices.json"), payload)
+        print(f"Done DW quant Nifty Indices: {payload['n']} ranked vs {bname} | top: {', '.join(r[0] + ' ' + str(r[2]) for r in payload['rows'][:3])} | {size // 1024} KB", flush=True)
+    except Exception as e:
+        dw.problem(f"the DW quant of the indices failed: {type(e).__name__}: {e}")
+    try:
+        payload = dw.make_dw(rank_df, nm, meta, "Nifty Indices", stamp, newest)
+        size = dw.write_json(os.path.join(OUT_DIR, "dw_nifty_indices.json"), payload)
+        print(f"Done Point & Figure Nifty Indices: {payload['n']} ranked | top: {', '.join(r[0] + ' ' + str(r[2]) for r in payload['rows'][:3])} | {size // 1024} KB", flush=True)
+    except Exception as e:
+        dw.problem(f"the Point & Figure of the indices failed: {type(e).__name__}: {e}")
+    # ---- Momentum: the closes of every equity index over the whole history, in the layout of rs_stocks.json ----
+    try:
+        mom_cols = [c for c in [bname] + cols if df[c].notna().sum() >= 40]
+        rows = []
+        for c in sorted(mom_cols):
+            t = cat.get(c) or classify(c)
+            rows.append({"s": c, "n": t, "cat": t, "c": [None if not np.isfinite(v) else round(float(v), 2) for v in df[c]]})
+        size = dw.write_json(os.path.join(OUT_DIR, "rs_nifty_indices.json"), {"updated": stamp, "dates": [str(d.date()) for d in df.index], "stocks": rows, "failed": []})
+        print(f"Done Momentum Nifty Indices: {len(rows)} indices x {len(df)} days ({df.index[0].date()} to {df.index[-1].date()}) | {size // 1024} KB", flush=True)
+    except Exception as e:
+        dw.problem(f"the Momentum file of the indices failed: {type(e).__name__}: {e}")
     print("\n===== Summary =====")
-    print(f"  files written now: {', '.join(f for f in ('rrg_nifty_indices.json', 'idx_history.json') if os.path.exists(os.path.join(OUT_DIR, f)))}")
+    print(f"  files written now: {', '.join(f for f in ('rrg_nifty_indices.json', 'dwq_nifty_indices.json', 'dw_nifty_indices.json', 'rs_nifty_indices.json', 'idx_history.json') if os.path.exists(os.path.join(OUT_DIR, f)))}")
     if dw.PROBLEMS:
         print(f"\n{len(dw.PROBLEMS)} problem(s):")
         for m in dw.PROBLEMS:

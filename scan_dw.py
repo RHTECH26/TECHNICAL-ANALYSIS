@@ -393,6 +393,27 @@ def make_rrg(df, bser, names, mc, label, bname, stamp, newest, skipped):
             "skipped": sorted(([c, names.get(c, c), why] for c, why in skipped.items() if c not in done), key=lambda r: r[0])}
 
 
+def make_dwq(df, bser, names, mc, label, bname, stamp, newest):
+    """The DW quant file contents (the "DW RS" sheet): score = weighted ROC of price / benchmark over 1, 3, 6 and 12 months."""
+    roc, rows = roc_table(df, bser)
+    sc = quant_scores(roc)
+    used = {p: (str(df.index[i].date()) if i is not None else None) for (p, _), i in zip(PERIODS, rows)}
+    q_rows = sorted(([c, names.get(c, c), round(float(sc[c]), 2)] + [round(float(roc.loc[c, p]), 2) for p, _ in PERIODS] + mc(c) for c in sc.index), key=lambda r: (-r[2], r[0]))
+    if len(q_rows) < 5:
+        raise RuntimeError(f"only {len(q_rows)} securities could be scored")
+    return {"updated": stamp, "asof": str(newest.date()), "universe": label, "benchmark": bname, "n": len(q_rows),
+            "periods": [p for p, _ in PERIODS], "weights": WEIGHTS, "dates": used, "rows": q_rows}
+
+
+def make_dw(df, names, mc, label, stamp, newest):
+    """The Point & Figure file contents: every security against every other, score = share of the others it beats."""
+    t0 = time.time()
+    score = dw_scores(np.log(df.to_numpy(float)))
+    print(f"  Point & Figure scored in {time.time() - t0:.0f}s", flush=True)
+    rows = sorted(([c, names.get(c, c), round(float(sc_), 2)] + mc(c) for c, sc_ in zip(df.columns, score)), key=lambda r: (-r[2], r[0]))
+    return {"updated": stamp, "asof": str(newest.date()), "universe": label, "n": len(rows), "box_pct": BOX_PCT, "reversal": REVERSAL, "rows": rows}
+
+
 def build_one(uid):
     label = UNIVERSES[uid]
     print(f"\n===== {label} =====", flush=True)
@@ -423,15 +444,9 @@ def build_one(uid):
     if bser is not None:
         # ---- the DW quant rank (the "DW RS" sheet) ----
         try:
-            roc, rows = roc_table(df, bser)
-            sc = quant_scores(roc)
-            used = {p: (str(df.index[i].date()) if i is not None else None) for (p, _), i in zip(PERIODS, rows)}
-            q_rows = sorted(([c, names.get(c, c), round(float(sc[c]), 2)] + [round(float(roc.loc[c, p]), 2) for p, _ in PERIODS] + mc(c) for c in sc.index), key=lambda r: (-r[2], r[0]))
-            if len(q_rows) < 5:
-                raise RuntimeError(f"only {len(q_rows)} securities could be scored")
-            size = write_json(os.path.join(OUT_DIR, f"dwq_{uid}.json"), {"updated": stamp, "asof": str(newest.date()), "universe": label, "benchmark": bname, "n": len(q_rows),
-                              "periods": [p for p, _ in PERIODS], "weights": WEIGHTS, "dates": used, "rows": q_rows})
-            print(f"Done DW quant {label}: {len(q_rows)} ranked vs {bname} | top: {', '.join(r[0] + ' ' + str(r[2]) for r in q_rows[:3])} | {size // 1024} KB", flush=True)
+            payload = make_dwq(df, bser, names, mc, label, bname, stamp, newest)
+            size = write_json(os.path.join(OUT_DIR, f"dwq_{uid}.json"), payload)
+            print(f"Done DW quant {label}: {payload['n']} ranked vs {bname} | top: {', '.join(r[0] + ' ' + str(r[2]) for r in payload['rows'][:3])} | {size // 1024} KB", flush=True)
         except Exception as e:
             problem(f"{label}: DW quant failed: {type(e).__name__}: {e}")
         # ---- the RRG (relative rotation graph) ----
@@ -443,13 +458,9 @@ def build_one(uid):
             problem(f"{label}: RRG failed: {type(e).__name__}: {e}")
     # ---- the Point & Figure matrix: the slowest part, so it comes last ----
     try:
-        L = np.log(df.to_numpy(float))
-        t0 = time.time()
-        score = dw_scores(L)
-        print(f"  Point & Figure scored in {time.time() - t0:.0f}s", flush=True)
-        rows = sorted(([c, names.get(c, c), round(float(sc_), 2)] + mc(c) for c, sc_ in zip(keep, score)), key=lambda r: (-r[2], r[0]))
-        size = write_json(os.path.join(OUT_DIR, f"dw_{uid}.json"), {"updated": stamp, "asof": str(newest.date()), "universe": label, "n": len(rows), "box_pct": BOX_PCT, "reversal": REVERSAL, "rows": rows})
-        print(f"Done Point & Figure {label}: {len(rows)} ranked | top: {', '.join(r[0] + ' ' + str(r[2]) for r in rows[:3])} | {size // 1024} KB", flush=True)
+        payload = make_dw(df, names, mc, label, stamp, newest)
+        size = write_json(os.path.join(OUT_DIR, f"dw_{uid}.json"), payload)
+        print(f"Done Point & Figure {label}: {payload['n']} ranked | top: {', '.join(r[0] + ' ' + str(r[2]) for r in payload['rows'][:3])} | {size // 1024} KB", flush=True)
     except Exception as e:
         problem(f"{label}: Point & Figure failed: {type(e).__name__}: {e}")
 
