@@ -248,6 +248,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   <button role="tab" aria-selected="false" data-panel="rs">Relative Strength</button>
   <button role="tab" aria-selected="false" data-panel="growth">Growth &amp; Valuation</button>
   <button role="tab" aria-selected="false" data-panel="mp">Model Portfolio</button>
+  <button role="tab" aria-selected="false" data-panel="bwl">BUY Watchlist</button>
   <button role="tab" aria-selected="false" data-panel="rhgo">RH Global Opportunities</button>
 </nav>
 
@@ -1365,6 +1366,38 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 </section>
 
 <!-- ================= RH GLOBAL OPPORTUNITIES ================= -->
+<section class="panel" id="panel-bwl">
+  <div class="card" id="bwl-card">
+    <h4>BUY watchlist<span class="asof" id="bwl-asof"></span></h4>
+    <div class="bwl-rules">
+      <b>Every security with all three conditions good on the latest daily close</b> - nothing is cut off, the full list is shown.
+      <div class="bwl-r3">
+        <span><b>1 · Relative strength</b> beating its benchmark since the benchmark's latest swing high <i>and</i> swing low (Nifty 500 for Indian stocks and ETFs, Nasdaq Composite for global ETFs)</span>
+        <span><b>2 · RRG Leading</b> RS-Ratio above 100 and RS-Momentum above 100</span>
+        <span><b>3 · Daily COT bullish</b> the daily Dow trend is up</span>
+      </div>
+      <span class="bwl-upd">Updated every trading day: Indian lists after the NSE close, global ETFs after the US close.</span>
+    </div>
+    <div class="my-actions" style="margin-top:14px;">
+      <span class="mp-seg" id="bwl-uni"><button type="button" class="echip" data-u="stocks" aria-pressed="true">Indian stocks</button><button type="button" class="echip" data-u="india_etf" aria-pressed="false">Indian ETFs</button><button type="button" class="echip" data-u="global_etf" aria-pressed="false">Global ETFs</button></span>
+      <span style="flex:1;"></span>
+      <button type="button" class="echip" id="bwl-csv">⬇ Excel (CSV)</button>
+    </div>
+    <div class="gl-msg" id="bwl-msg">Loading…</div>
+    <div id="bwl-body" hidden>
+      <div class="bwl-stats" id="bwl-stats"></div>
+      <div class="my-actions">
+        <input type="text" id="bwl-q" placeholder="Search symbol or name…" autocomplete="off" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:230px;">
+        <select id="bwl-g1" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px;"></select>
+        <select id="bwl-g2" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px;"></select>
+        <button type="button" class="echip" id="bwl-new" aria-pressed="false">New today only</button>
+        <span class="bwl-count" id="bwl-count"></span>
+      </div>
+      <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="bwl-table"></table></div>
+      <div class="gl-note" id="bwl-note"></div>
+    </div>
+  </div>
+</section>
 <section class="panel" id="panel-rhgo">
   <div class="rg" id="rg-root">
     <div class="rg-bar"></div>
@@ -3413,6 +3446,16 @@ html[data-locked="1"]{overflow:hidden;}
 #panel-mp.mp-my-mode #mp-my-card{display:block;}
 #panel-mp.mp-my-mode > .card:not(.mp-first):not(#mp-my-card){display:none;}
 #panel-mp.mp-my-mode .mp-first > *:not(h4):not(#mp-switch){display:none;}
+.bwl-rules{border:1px solid var(--line); background:var(--surface-2); border-radius:10px; padding:14px 16px; font-size:13px; color:var(--ink-soft); line-height:1.55;}
+.bwl-rules > b{color:var(--ink);}
+.bwl-r3{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; margin:10px 0 8px;}
+.bwl-r3 span{background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:12.5px;} .bwl-r3 b{display:block; color:var(--ink); margin-bottom:2px;}
+.bwl-upd{font-size:12px; color:var(--muted);}
+.bwl-stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin:12px 0;}
+.bwl-count{font-size:12.5px; color:var(--muted); font-weight:600;}
+.bwl-new{display:inline-block; font-size:9.5px; font-weight:800; letter-spacing:.06em; padding:2px 6px; border-radius:99px; background:var(--saffron); color:#1a1200; margin-left:6px; vertical-align:middle;}
+#bwl-table th.sortable{cursor:pointer; user-select:none;} #bwl-table td a{color:var(--ink); text-decoration:none; font-weight:700;} #bwl-table td a:hover{color:var(--saffron);}
+#bwl-table td .nm{white-space:normal; max-width:320px;}
 #panel-mp #mp-gl-card{display:none;}
 #panel-mp.mp-my-mode.mp-gl-mode .card#mp-gl-card{display:block;}
 #panel-mp.mp-gl-mode #mp-my-card{display:none !important;}
@@ -6533,5 +6576,95 @@ html[data-locked="1"]{overflow:hidden;}
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], {type:'text/csv'})); a.download = 'global_model_portfolio_trades.csv'; document.body.appendChild(a); a.click(); a.remove();
   });
   window.RHGMP = {_state:function(){ return D; }, _show:show};
+})();
+</script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var D = {}, uni = 'stocks', started = false, sortK = 'score', sortD = -1, qtxt = '', onlyNew = false, g1 = '', g2 = '';
+  var NAMES = {stocks:'Indian stocks', india_etf:'Indian ETFs', global_etf:'Global ETFs'};
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function num(v, d){ return (v == null || isNaN(v)) ? '–' : Number(v).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+  function pc(v, d){ if(v == null || isNaN(v)) return '–'; return '<span class="' + (v > 0 ? 'up' : v < 0 ? 'down' : '') + '">' + (v > 0 ? '+' : '') + num(v, d) + '%</span>'; }
+
+  function loadAll(){
+    started = true;
+    var ids = ['stocks', 'india_etf', 'global_etf'], left = ids.length;
+    ids.forEach(function(u){
+      fetch('data/buy_watchlist_' + u + '.json?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ D[u] = j; }).catch(function(){ D[u] = null; }).then(function(){ if(--left === 0) render(); });
+    });
+  }
+  function grpParts(r){
+    if(uni === 'global_etf'){ var p = String(r.group || '').split('|'); return [p[0] || 'Other', p[1] || '']; }
+    return [r.group || '', ''];
+  }
+  function rows(){
+    var J = D[uni]; if(!J) return [];
+    var q = qtxt.toLowerCase();
+    var r = J.rows.filter(function(x){
+      if(q && (x.sym + ' ' + x.name).toLowerCase().indexOf(q) < 0) return false;
+      if(onlyNew && x.days_all !== 1) return false;
+      var g = grpParts(x);
+      if(g1 && g[0] !== g1) return false;
+      if(g2 && g[1] !== g2) return false;
+      return true;
+    });
+    r.sort(function(a, b){ var x = a[sortK], y = b[sortK]; if(sortK === 'name' || sortK === 'sym'){ return String(x).localeCompare(String(y)) * sortD; } if(x == null) x = -1e9; if(y == null) y = -1e9; return (x < y ? -1 : x > y ? 1 : 0) * sortD; });
+    return r;
+  }
+  function filters(){
+    var J = D[uni]; if(!J) return;
+    var a = {}, b = {};
+    J.rows.forEach(function(x){ var g = grpParts(x); a[g[0]] = 1; if(g[1]) b[g[1]] = 1; });
+    var la = uni === 'global_etf' ? 'All markets' : (uni === 'india_etf' ? 'All categories' : 'All'), lb = 'All categories';
+    var fill = function(el, o, lab, cur){ var k = Object.keys(o).sort(); el.innerHTML = '<option value="">' + lab + '</option>' + k.map(function(x){ return '<option value="' + esc(x) + '"' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); el.style.display = k.length > 1 || (k.length === 1 && el === $('bwl-g1') && uni !== 'stocks') ? '' : 'none'; };
+    fill($('bwl-g1'), a, la, g1); fill($('bwl-g2'), b, lb, g2);
+    if(uni === 'stocks'){ $('bwl-g1').style.display = 'none'; }
+  }
+  function render(){
+    var J = D[uni];
+    document.querySelectorAll('#bwl-uni button').forEach(function(b){ var u = b.dataset.u, d = D[u]; b.textContent = NAMES[u] + (d ? ' (' + d.count + ')' : ''); b.setAttribute('aria-pressed', u === uni ? 'true' : 'false'); });
+    if(!J){
+      $('bwl-body').hidden = true; $('bwl-msg').hidden = false;
+      $('bwl-msg').innerHTML = 'The data file for <b>' + NAMES[uni] + '</b> (data/buy_watchlist_' + uni + '.json) was not found yet. In GitHub open <b>Actions</b>, choose <b>' + (uni === 'global_etf' ? 'Update BUY Watchlist (Global ETFs)' : 'Update BUY Watchlist (India)') + '</b> and press <b>Run workflow</b>.';
+      $('bwl-asof').textContent = ''; return;
+    }
+    $('bwl-msg').hidden = true; $('bwl-body').hidden = false;
+    $('bwl-asof').textContent = 'as of ' + J.asof + ' · updated ' + J.updated;
+    var ageDays = Math.round((Date.now() - Date.parse(J.asof + 'T00:00:00Z')) / 86400000);
+    $('bwl-stats').innerHTML = [['On the watchlist', J.count, 'of ' + J.scanned + ' scanned'], ['New today', J.new_today, 'just turned all-three good'], ['Benchmark', J.bench, 'for relative strength and RRG'], ['Data as of', J.asof, ageDays > 4 ? '⚠ ' + ageDays + ' days old' : 'latest close']]
+      .map(function(x){ return '<div class="mtile"><div class="k">' + x[0] + '</div><div class="v" style="font-size:20px;">' + esc(x[1]) + '</div><div class="d">' + esc(x[2]) + '</div></div>'; }).join('');
+    filters(); table();
+    $('bwl-note').innerHTML = 'Scanned ' + J.scanned + ' of ' + J.universe + ' securities' + (J.stale ? ' (' + J.stale + ' skipped because their price data is stale)' : '') + (J.failed ? ', ' + J.failed + ' could not be downloaded' : '') + '. "Score" is the average of the two "vs benchmark" numbers. "On list for" counts trading days since all three conditions became good; a security drops off the day any one of them fails.';
+  }
+  function link(r){
+    if(uni === 'global_etf') return 'https://finance.yahoo.com/quote/' + encodeURIComponent(r.yahoo);
+    return 'https://www.tradingview.com/chart/?symbol=NSE:' + encodeURIComponent(r.sym.replace('&', '_'));
+  }
+  function table(){
+    var r = rows(), J = D[uni];
+    $('bwl-count').textContent = r.length + ' of ' + J.count + ' shown';
+    var cols = [['sym', 'Symbol', 'l'], ['cmp', 'Last close'], ['chg', '1D %'], ['score', 'Score'], ['exH', 'vs index (swing high)'], ['exL', 'vs index (swing low)'], ['R', 'RS-Ratio'], ['M', 'RS-Mom'], ['days_cot', 'COT bullish for (days)'], ['days_all', 'On list for (days)']];
+    var th = '<th class="l">#</th>' + cols.map(function(c){ return '<th class="sortable ' + (c[2] || '') + '" data-k="' + c[0] + '">' + c[1] + (sortK === c[0] ? (sortD > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('');
+    $('bwl-table').innerHTML = '<thead><tr>' + th + '</tr></thead><tbody>' + (r.length ? r.map(function(x, i){
+      var g = grpParts(x), gl = uni === 'global_etf' ? g[0] + (g[1] ? ' · ' + g[1] : '') : g[0];
+      return '<tr><td class="l" style="color:var(--muted);">' + (i + 1) + '</td><td class="l"><a target="_blank" rel="noopener" href="' + link(x) + '">' + esc(x.sym) + '</a>' + (x.days_all === 1 ? '<span class="bwl-new">NEW</span>' : '') + '<span class="nm" title="' + esc(x.name) + '">' + esc(x.name) + (gl ? ' · ' + esc(gl) : '') + '</span></td><td>' + num(x.cmp, 2) + '</td><td>' + pc(x.chg, 2) + '</td><td><b>' + num(x.score, 1) + '</b></td><td>' + pc(x.exH, 1) + '</td><td>' + pc(x.exL, 1) + '</td><td>' + num(x.R, 1) + '</td><td>' + num(x.M, 1) + '</td><td>' + x.days_cot + '</td><td>' + x.days_all + '</td></tr>';
+    }).join('') : '<tr><td class="l" colspan="11" style="color:var(--muted); padding:16px;">No security matches the filters.</td></tr>') + '</tbody>';
+  }
+  function csv(){
+    var r = rows(); if(!r.length) return;
+    var q = function(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var out = [['Symbol', 'Name', 'Group', 'Last close', '1D %', 'Score', 'vs index swing high %', 'vs index swing low %', 'RS-Ratio', 'RS-Momentum', 'COT bullish days', 'On list days', 'On list since']].concat(r.map(function(x){ return [x.sym, x.name, x.group, x.cmp, x.chg, x.score, x.exH, x.exL, x.R, x.M, x.days_cot, x.days_all, x.since]; }));
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.map(function(l){ return l.map(q).join(','); }).join('\n')], {type:'text/csv'})); a.download = 'buy_watchlist_' + uni + '_' + D[uni].asof + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  }
+  document.querySelectorAll('[data-panel="bwl"]').forEach(function(b){ b.addEventListener('click', function(){ if(!started) loadAll(); }); });
+  $('bwl-uni').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; uni = b.dataset.u; g1 = g2 = ''; qtxt = ''; $('bwl-q').value = ''; onlyNew = false; $('bwl-new').setAttribute('aria-pressed', 'false'); render(); });
+  $('bwl-q').addEventListener('input', function(){ qtxt = this.value; if(D[uni]) table(); });
+  $('bwl-g1').addEventListener('change', function(){ g1 = this.value; table(); });
+  $('bwl-g2').addEventListener('change', function(){ g2 = this.value; table(); });
+  $('bwl-new').addEventListener('click', function(){ onlyNew = !onlyNew; this.setAttribute('aria-pressed', onlyNew ? 'true' : 'false'); table(); });
+  $('bwl-table').addEventListener('click', function(e){ var th = e.target.closest('th'); if(!th || !th.dataset.k) return; var k = th.dataset.k; sortD = (sortK === k) ? -sortD : (k === 'sym' ? 1 : -1); sortK = k; table(); });
+  $('bwl-csv').addEventListener('click', csv);
+  setInterval(function(){ if(started && !document.hidden && $('panel-bwl').classList.contains('active')) loadAll(); }, 30 * 60 * 1000);
 })();
 </script>
