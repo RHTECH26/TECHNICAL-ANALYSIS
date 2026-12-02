@@ -219,7 +219,10 @@ def close_of(data, ticker):
     return data["Close"]
 
 
-def download(tickers, tries=3):
+RATE_WAITS = (20, 60, 150)       # seconds to wait before attempts 2, 3, 4 - a Yahoo "Too Many Requests" cooldown lasts minutes, not seconds
+
+
+def download(tickers, tries=4):
     kw = dict(period=PERIOD, interval="1d", group_by="ticker", auto_adjust=True, threads=(SESSION is None), progress=False)
     if SESSION is not None:
         kw["session"] = SESSION
@@ -228,9 +231,13 @@ def download(tickers, tries=3):
             data = yf.download(tickers, **kw)
             if data is not None and len(data):
                 return data
+            print(f"  download attempt {attempt + 1} gave no data (Yahoo is probably limiting the requests)", flush=True)
         except Exception as e:
-            print(f"  download attempt {attempt + 1} failed: {type(e).__name__}")
-        time.sleep(5 * (attempt + 1))
+            print(f"  download attempt {attempt + 1} failed: {type(e).__name__}", flush=True)
+        if attempt < tries - 1:
+            wait = RATE_WAITS[min(attempt, len(RATE_WAITS) - 1)]
+            print(f"  waiting {wait}s before trying again", flush=True)
+            time.sleep(wait)
     return None
 
 
@@ -331,34 +338,56 @@ def bench_series(ticker, newest=None, min_rows=300):
     raise RuntimeError("; ".join(reasons))
 
 
+def _take(data, part, series, dropped):
+    """Moves the prices of one downloaded batch into `series`; whatever is missing goes into `dropped` with its reason."""
+    for ysym, sym, name in part:
+        dropped.pop(sym, None)
+        try:
+            s = close_of(data, ysym).dropna()
+        except Exception:
+            dropped[sym] = f"Yahoo has no price data for {ysym}"
+            continue
+        if len(s) >= MIN_BARS:
+            ix = pd.DatetimeIndex(s.index)
+            s = pd.Series(s.to_numpy(float), index=(ix.tz_localize(None) if ix.tz is not None else ix).normalize())
+            series[sym] = s[~s.index.duplicated(keep="last")]
+        elif len(s) == 0:
+            dropped[sym] = f"Yahoo has no price data for {ysym}"
+        else:
+            dropped[sym] = f"only {len(s)} daily prices on Yahoo (needs {MIN_BARS})"
+
+
 def load_prices(uni):
-    """({symbol: daily closes}, {symbol: reason it was left out})"""
-    series, dropped = {}, {}
+    """({symbol: daily closes}, {symbol: reason it was left out}).
+    A batch Yahoo refuses (rate limit) is retried after a cool-down, and every batch that still failed gets one more try at the end."""
+    series, dropped, failed_parts = {}, {}, []
     t_start = time.time()
+    consecutive = 0
     for i in range(0, len(uni), CHUNK):
         part = uni[i:i + CHUNK]
         print(f"  downloading {i + 1}-{i + len(part)} of {len(uni)}  ({(time.time() - t_start) / 60:.1f} min so far, {len(series)} usable so far)", flush=True)
         data = download([u[0] for u in part])
         if data is None:
-            print("   chunk gave no data")
+            print("   chunk gave no data", flush=True)
+            failed_parts.append(part)
             for ysym, sym, name in part:
                 dropped[sym] = "the price download for its batch failed (Yahoo gave no data); it is tried again at the next run"
+            consecutive += 1
+            cool = min(300, 90 * consecutive)
+            print(f"   cooling down {cool}s", flush=True)
+            time.sleep(cool)
             continue
-        for ysym, sym, name in part:
-            try:
-                s = close_of(data, ysym).dropna()
-            except Exception:
-                dropped[sym] = f"Yahoo has no price data for {ysym}"
-                continue
-            if len(s) >= MIN_BARS:
-                ix = pd.DatetimeIndex(s.index)
-                s = pd.Series(s.to_numpy(float), index=(ix.tz_localize(None) if ix.tz is not None else ix).normalize())
-                series[sym] = s[~s.index.duplicated(keep="last")]
-            elif len(s) == 0:
-                dropped[sym] = f"Yahoo has no price data for {ysym}"
-            else:
-                dropped[sym] = f"only {len(s)} daily prices on Yahoo (needs {MIN_BARS})"
-        time.sleep(1.0)
+        consecutive = 0
+        _take(data, part, series, dropped)
+        time.sleep(2.0)
+    if failed_parts:
+        print(f"  second try for {len(failed_parts)} failed batch(es) after a 4 minute cool-down", flush=True)
+        time.sleep(240)
+        for part in failed_parts:
+            data = download([u[0] for u in part], tries=3)
+            if data is not None:
+                _take(data, part, series, dropped)
+            time.sleep(5.0)
     print(f"  download finished in {(time.time() - t_start) / 60:.1f} min: {len(series)} of {len(uni)} securities have enough history", flush=True)
     return series, dropped
 

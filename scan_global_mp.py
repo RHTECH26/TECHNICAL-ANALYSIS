@@ -561,36 +561,65 @@ def page_universe():
     return out[:TOP_N] if TOP_N > 0 else out
 
 
+def _fetch(part, tries=4):
+    waits = (20, 60, 150)
+    for attempt in range(tries):
+        try:
+            data = yf.download(part, start=START_DL, interval="1d", group_by="ticker", auto_adjust=True, threads=True, progress=False)
+            if data is not None and len(data):
+                return data
+            print("   no data (Yahoo may be limiting the requests)", flush=True)
+        except Exception as e:
+            print("   chunk failed:", type(e).__name__, flush=True)
+        if attempt < tries - 1:
+            time.sleep(waits[min(attempt, len(waits) - 1)])
+    return None
+
+
+def _frames_from(data, part, frames):
+    bad = 0
+    multi = isinstance(data.columns, pd.MultiIndex)
+    for t in part:
+        try:
+            d = (data[t] if multi else data)
+            cols = [c for c in ("Open", "High", "Low", "Close", "Volume") if c in d.columns]
+            df = clean_index(d[cols].dropna(subset=["High", "Low", "Close"]))
+            if len(df) >= MIN_BARS:
+                frames[t] = df
+            else:
+                bad += 1
+        except Exception:
+            bad += 1
+    return bad
+
+
 def download(tickers):
-    frames, failed = {}, 0
+    """Daily bars for every ticker. A batch Yahoo refuses is retried after a cool-down, and failed batches get one more try at the end."""
+    frames, failed, retry, consecutive = {}, 0, [], 0
     for i in range(0, len(tickers), CHUNK):
         part = tickers[i:i + CHUNK]
         print(f"  downloading {i + 1}-{i + len(part)} of {len(tickers)}", flush=True)
-        data = None
-        for attempt in range(3):
-            try:
-                data = yf.download(part, start=START_DL, interval="1d", group_by="ticker", auto_adjust=True, threads=True, progress=False)
-                if data is not None and len(data):
-                    break
-            except Exception as e:
-                print("   chunk failed:", type(e).__name__)
-            time.sleep(4 * (attempt + 1))
-        if data is None or not len(data):
-            failed += len(part)
+        data = _fetch(part)
+        if data is None:
+            retry.append(part)
+            consecutive += 1
+            cool = min(300, 90 * consecutive)
+            print(f"   cooling down {cool}s", flush=True)
+            time.sleep(cool)
             continue
-        multi = isinstance(data.columns, pd.MultiIndex)
-        for t in part:
-            try:
-                d = (data[t] if multi else data)
-                cols = [c for c in ("Open", "High", "Low", "Close", "Volume") if c in d.columns]
-                df = clean_index(d[cols].dropna(subset=["High", "Low", "Close"]))
-                if len(df) >= MIN_BARS:
-                    frames[t] = df
-                else:
-                    failed += 1
-            except Exception:
-                failed += 1
-        time.sleep(1)
+        consecutive = 0
+        failed += _frames_from(data, part, frames)
+        time.sleep(2)
+    if retry:
+        print(f"  second try for {len(retry)} failed batch(es) after a 4 minute cool-down", flush=True)
+        time.sleep(240)
+        for part in retry:
+            data = _fetch(part, tries=3)
+            if data is None:
+                failed += len(part)
+            else:
+                failed += _frames_from(data, part, frames)
+            time.sleep(5)
     return frames, failed
 
 
