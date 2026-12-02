@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: "30 2 * * 2-6"      # 8:00 AM IST, Tue-Sat (after the US close)
   workflow_dispatch:             # lets you run it manually from the Actions tab
+    inputs:
+      active:
+        description: "Version shown as the main GLOBAL model portfolio (V0 to V9)"
+        default: "V9"
 
 permissions:
   contents: write
@@ -15,7 +19,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,22 +27,24 @@ jobs:
           python-version: "3.11"
       - run: pip install yfinance pandas numpy
       - run: python scan_global_mp.py
+        env:
+          GMP_ACTIVE: ${{ github.event.inputs.active || 'V9' }}
       - name: Commit results
         if: always()
         run: |
           git config user.name  "github-actions"
           git config user.email "actions@github.com"
           mkdir -p /tmp/keep
-          cp -f data/global_model_portfolio.json /tmp/keep/ || exit 0
-          git add data/global_model_portfolio.json
+          cp -f data/global_model_portfolio*.json /tmp/keep/ || exit 0
+          git add data/global_model_portfolio*.json
           git diff --staged --quiet || git commit -q -m "Update GLOBAL model portfolio"
           for attempt in 1 2 3 4 5; do
             git push && break
             echo "Push attempt $attempt failed - taking the latest main and re-applying the new data..."
             git fetch -q origin main
             git reset -q --hard origin/main
-            cp -f /tmp/keep/global_model_portfolio.json data/
-            git add data/global_model_portfolio.json
+            cp -f /tmp/keep/global_model_portfolio*.json data/
+            git add data/global_model_portfolio*.json
             git diff --staged --quiet || git commit -q -m "Update GLOBAL model portfolio"
             sleep 5
           done
