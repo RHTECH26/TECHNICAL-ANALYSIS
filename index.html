@@ -1309,17 +1309,18 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     <h4>GLOBAL model portfolio<span class="asof" id="gl-asof"></span></h4>
     <div class="gl-msg" id="gl-msg">Loading…</div>
     <div id="gl-body" hidden>
+      <div class="gl-ver"><span class="gl-vl">Strategy version</span><span class="mp-seg" id="gl-vchips"></span></div>
       <div class="gl-rules">
-        <div class="gl-rt">The strategy - an ETF is bought only when all three are good</div>
-        <div class="gl-r3">
-          <div><b>1 · Relative strength</b><span>Beating <span class="gl-b1">Nasdaq Composite</span> on both sides - since its latest swing high and since its latest swing low.</span></div>
-          <div><b>2 · RRG Leading</b><span>RS-Ratio above 100 and RS-Momentum above 100 (Improving does not qualify).</span></div>
-          <div><b>3 · Daily COT bullish</b><span>The daily Dow trend is up: the last change of trend was a bullish one.</span></div>
-        </div>
-        <div class="gl-rx"><b>Exit:</b> the day any one of the three fails. <b>Underperformer:</b> if the portfolio is full and a buy-watchlist ETF scores clearly higher than the weakest holding, the weakest is sold and the watchlist ETF bought. <b>15 equal-weight slots:</b> each holding is 1/15 (6.67%) of the portfolio when bought; empty slots wait in cash until 15 ETFs qualify. <b>Add:</b> every freed slot is filled from the buy watchlist, best relative score first. <span id="gl-params"></span></div>
+        <div class="gl-rt" id="gl-rt">The strategy</div>
+        <div class="gl-r3" id="gl-r3"></div>
+        <div class="gl-rx" id="gl-rx"></div>
       </div>
       <div class="mp-sub">Trades to take at the next open <span class="sm" id="gl-pend-sub"></span></div>
       <div class="gl-pend" id="gl-pend"></div>
+      <div class="mp-sub" style="margin-top:22px;">All strategy versions compared <span class="sm">(each version makes ONE change to the one before it · click a row to open it)</span></div>
+      <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="gl-vtab"></table></div>
+      <div class="my-chart my-perfbox" style="margin-top:12px;"><div class="my-chart-t">Growth of 100 - all versions vs ACWI</div><div class="my-chart-b" style="height:300px;"><canvas id="gl-c-var"></canvas></div></div>
+      <div class="gl-note" id="gl-vnote" style="margin-top:8px; border-top:0; padding-top:0;"></div>
       <div class="mp-sub" style="margin-top:22px;">Backtest from <span id="gl-from"></span> - GLOBAL model portfolio vs ACWI</div>
       <div class="tilerow" id="gl-kpis"></div>
       <div class="my-chart my-perfbox">
@@ -3438,6 +3439,13 @@ html[data-locked="1"]{overflow:hidden;}
 #gl-trades th.sortable{cursor:pointer; user-select:none;}
 #gl-cmp td.l,#gl-ts td.l,#gl-rel td.l,#gl-why td.l{white-space:normal;}
 #gl-cmp td,#gl-cmp th{white-space:normal; padding:8px 8px;}
+
+.gl-ver{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:0 0 12px;}
+.gl-vl{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+.gl-vdesc{font-size:12.5px; color:var(--ink-soft); margin:0 0 12px; line-height:1.5;}
+#gl-vtab tr.sel td{background:rgba(248,172,25,.12);} #gl-vtab tbody tr{cursor:pointer;} #gl-vtab td.l{white-space:normal; min-width:170px;}
+#gl-vtab td .nm{white-space:normal; max-width:260px;}
+.gl-grp{display:block; font-size:10px; color:var(--saffron); margin-top:1px; font-weight:600;}
 
 @media (min-width:900px){ #ms-kpis{grid-template-columns:repeat(4,minmax(0,1fr)) !important;} }
 #ms-ratios th,#ms-ratios td{white-space:normal; padding:7px 10px;}
@@ -6293,7 +6301,7 @@ html[data-locked="1"]{overflow:hidden;}
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
-  var D = null, loaded = false, charts = {}, tf = 'all', tq = '', tsort = {k:'entry', d:-1}, tlimit = 150;
+  var D = null, loaded = false, charts = {}, tf = 'all', tq = '', tsort = {k:'entry', d:-1}, tlimit = 150, VER = null, ACTIVE = null;
   var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function num(v, d){ return (v == null || isNaN(v)) ? '–' : Number(v).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
@@ -6301,7 +6309,7 @@ html[data-locked="1"]{overflow:hidden;}
   function cls(v){ return v == null ? '' : (v > 0 ? 'up' : (v < 0 ? 'down' : '')); }
   function pc(v, d){ return '<span class="' + cls(v) + '">' + pct(v, d) + '</span>'; }
   function css(n, f){ var v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v || f; }
-  function etf(r){ return '<span class="sym">' + esc(r.sym) + '</span><span class="nm" title="' + esc(r.name) + '">' + esc(r.name) + '</span>'; }
+  function etf(r){ return '<span class="sym">' + esc(r.sym) + '</span><span class="nm" title="' + esc(r.name) + '">' + esc(r.name) + '</span>' + (r.group && r.group.indexOf('Unclassified') !== 0 ? '<span class="gl-grp">' + esc(r.group) + (r.blocked ? ' · group already held' : '') + '</span>' : ''); }
   function killCharts(){ Object.keys(charts).forEach(function(k){ try{ charts[k].destroy(); }catch(e){} }); charts = {}; }
 
   function show(mode){
@@ -6314,12 +6322,14 @@ html[data-locked="1"]{overflow:hidden;}
     if(mode === 'gl'){ if(!loaded) load(); else setTimeout(function(){ Object.keys(charts).forEach(function(k){ charts[k].resize(); }); }, 60); }
   }
 
-  function load(){
+  function load(vid){
     loaded = true;
-    fetch('data/global_model_portfolio.json?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){
-      D = j; render();
+    var file = vid ? 'data/global_model_portfolio_' + vid + '.json' : 'data/global_model_portfolio.json';
+    fetch(file + '?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){
+      D = j; if(!ACTIVE) ACTIVE = j.version.id; VER = j.version.id; render();
     }).catch(function(err){
       console.error('GMP', err && err.stack || err); loaded = false;
+      if(vid){ $('gl-msg').hidden = false; $('gl-msg').innerHTML = 'The file for version ' + esc(vid) + ' is not there yet. Run the <b>Update GLOBAL Model Portfolio</b> workflow again so every version is saved.'; return; }
       $('gl-msg').innerHTML = 'The GLOBAL model portfolio data file (data/global_model_portfolio.json) was not found yet. In GitHub open <b>Actions</b>, choose <b>Update GLOBAL Model Portfolio</b> and press <b>Run workflow</b>. It takes about 10-20 minutes.';
     });
   }
@@ -6330,10 +6340,30 @@ html[data-locked="1"]{overflow:hidden;}
     $('gl-asof').textContent = 'as of ' + D.asof + ' · updated ' + D.updated;
     $('gl-from').textContent = D.start;
     document.querySelectorAll('.gl-b1').forEach(function(e){ e.textContent = P.signal_benchmark; });
-    $('gl-params').textContent = 'Trades are done at the next day\'s open with ' + P.cost_pct + '% cost per side. Universe: ' + D.universe.loaded + ' US-listed ETFs (leveraged and inverse funds removed). A swap needs a score lead of ' + P.swap_margin + ' points.';
-    kpis(); pending(); tables(); holdings(); lists(); trades(); charts_(); notes();
+    versionBar(); rules(); kpis(); pending(); tables(); holdings(); lists(); trades(); versions(); charts_(); notes();
   }
 
+  function versionBar(){
+    var L = (D.variants && D.variants.list) || [];
+    $('gl-vchips').innerHTML = L.map(function(v){ return '<button type="button" class="echip" data-v="' + v.id + '" aria-pressed="' + (v.id === VER ? 'true' : 'false') + '" title="' + esc(v.desc) + '">' + v.id + ' · ' + esc(v.name) + '</button>'; }).join('');
+  }
+  function rules(){
+    var R = D.rules, V = D.version;
+    $('gl-rt').textContent = 'Version ' + V.id + ' · ' + V.name + ' - an ETF is bought only when all three are good';
+    if(!R) return;
+    $('gl-r3').innerHTML = R.entry.map(function(e){ return '<div><b>' + esc(e[0]) + '</b><span>' + esc(e[1]) + '</span></div>'; }).join('');
+    $('gl-rx').innerHTML = '<b>Exit:</b> ' + esc(R.exit.replace(/^Sell when /, '')) + ' <b>Ranking:</b> ' + esc(R.rank) + ' <b>Underperformer:</b> ' + esc(R.swap) + ' <b>15 equal-weight slots:</b> each holding is 1/15 (6.67%) when bought; empty slots wait in cash until 15 ETFs qualify.' +
+      (R.extra || []).map(function(x){ return ' <b>·</b> ' + esc(x); }).join('') + ' Trades are done at the next open with ' + D.params.cost_pct + '% cost per side. Universe: ' + D.universe.loaded + ' US-listed ETFs (leveraged and inverse removed).';
+  }
+  function versions(){
+    var L = (D.variants && D.variants.list) || [];
+    var sp = function(s){ return s ? pc(s.cagr - s.bench, 1) + ' <span class="nm" style="display:inline;">(' + pct(s.cagr, 1, false) + ')</span>' : '–'; };
+    $('gl-vtab').innerHTML = '<thead><tr><th class="l">Version / the one change</th><th>CAGR</th><th>vs ACWI</th><th>Max DD</th><th>Sharpe</th><th>Win %</th><th>Profit factor</th><th>Trades / yr</th><th>Avg hold</th><th>Invested</th><th>Years beating ACWI</th><th>2020-22 vs ACWI</th><th>2023+ vs ACWI</th></tr></thead><tbody>' + L.map(function(v){
+      return '<tr data-v="' + v.id + '" class="' + (v.id === VER ? 'sel' : '') + '"><td class="l"><span class="sym">' + v.id + ' · ' + esc(v.name) + '</span><span class="nm">' + esc(v.desc.replace(/^Change: /, '')) + '</span></td><td>' + pct(v.cagr, 1, false) + '</td><td>' + pc(v.cagr - v.bench_cagr, 1) + '</td><td>' + pct(v.max_dd, 1, false) + '</td><td>' + (v.sharpe == null ? '–' : num(v.sharpe, 2)) + '</td><td>' + (v.win_rate == null ? '–' : num(v.win_rate, 1)) + '</td><td>' + (v.profit_factor == null ? '–' : num(v.profit_factor, 2)) + '</td><td>' + (v.trades_per_year == null ? '–' : v.trades_per_year) + '</td><td>' + (v.avg_days == null ? '–' : num(v.avg_days, 0) + 'd') + '</td><td>' + num(v.invested, 0) + '%</td><td>' + v.years_beating + ' of ' + v.years + '</td><td>' + sp(v.split && v.split.a) + '</td><td>' + sp(v.split && v.split.b) + '</td></tr>';
+    }).join('') + '</tbody>';
+    var a = L.length ? L[0] : null;
+    $('gl-vnote').innerHTML = (a ? 'ACWI over the same period: CAGR ' + pct(a.bench_cagr, 1, false) + ', max drawdown ' + pct(a.bench_dd, 1, false) + '. ' : '') + esc((D.variants && D.variants.split_note) || '') + ' "vs ACWI" is the portfolio CAGR minus the ACWI CAGR in percentage points (the portfolio CAGR is in brackets).';
+  }
   function kpis(){
     var p = D.stats.portfolio, a = D.stats.acwi, t = D.trade_stats || {}, P = D.params;
     var rows = [
@@ -6453,6 +6483,13 @@ html[data-locked="1"]{overflow:hidden;}
       {label:'ACWI', data:c.a, borderColor:blue, backgroundColor:blue, borderWidth:1.8, pointRadius:0},
       {label:'Nasdaq Composite', data:c.q, borderColor:grey, backgroundColor:grey, borderWidth:1.2, borderDash:[4, 3], pointRadius:0}]},
       options:base({scales:{x:ax(), y:{type:'linear', ticks:{color:ink}, grid:{color:grid}}}, plugins:{legend:{labels:{color:ink}}}})});
+    var V = D.variants;
+    if(V && V.list && V.dates){
+      var pal = ['#8f8a80', '#5b9bd5', '#2fbf6a', '#e0ac33', '#c14fa0', '#1c9584', '#ff9933', '#5b6ee8', '#d9534f', '#F8AC19'];
+      var ds = V.list.map(function(v, i){ var on = v.id === VER; return {label:v.id + ' ' + v.name, data:v.curve, borderColor:pal[i % pal.length], backgroundColor:pal[i % pal.length], borderWidth:on ? 3 : 1.1, pointRadius:0}; });
+      ds.push({label:'ACWI', data:V.acwi, borderColor:css('--ink', '#fff'), backgroundColor:css('--ink', '#fff'), borderWidth:2, borderDash:[5, 3], pointRadius:0});
+      charts.vars = new Chart($('gl-c-var'), {type:'line', data:{labels:V.dates, datasets:ds}, options:base({scales:{x:ax(), y:{type:'logarithmic', ticks:{color:ink}, grid:{color:grid}}}, plugins:{legend:{labels:{color:ink, boxWidth:14, font:{size:10}}}}})});
+    }
     charts.dd = new Chart($('gl-c-dd'), {type:'line', data:{labels:c.d, datasets:[
       {label:'GLOBAL model', data:c.dd, borderColor:gold, backgroundColor:'rgba(248,172,25,.18)', fill:true, borderWidth:1.6, pointRadius:0},
       {label:'ACWI', data:c.dda, borderColor:blue, borderWidth:1.2, pointRadius:0}]},
@@ -6479,6 +6516,8 @@ html[data-locked="1"]{overflow:hidden;}
       '<li>Relative strength and RRG are measured against ' + esc(D.params.signal_benchmark) + ' (as in the COTRS and RRG tabs); the performance comparison is against ACWI.</li></ul>';
   }
 
+  $('gl-vchips').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b || b.dataset.v === VER) return; killCharts(); load(b.dataset.v); });
+  $('gl-vtab').addEventListener('click', function(e){ var r = e.target.closest('tr[data-v]'); if(!r || r.dataset.v === VER) return; killCharts(); load(r.dataset.v); try{ $('gl-rt').scrollIntoView({behavior:'smooth', block:'start'}); }catch(x){} });
   $('gl-sw-my').addEventListener('click', function(){ show('my'); });
   $('gl-sw-ms').addEventListener('click', function(){ show('ms'); });
   $('gl-sw-gl').addEventListener('click', function(){ show('gl'); });
