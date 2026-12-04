@@ -33,16 +33,16 @@ jobs:
           git config user.name  "github-actions"
           git config user.email "actions@github.com"
           mkdir -p /tmp/keep
-          cp -f data/buy_watchlist_${{ matrix.universe }}.json /tmp/keep/ || exit 0
-          git add data/buy_watchlist_${{ matrix.universe }}.json
+          cp -f data/buy_watchlist_${{ matrix.universe }}.json data/strength_${{ matrix.universe }}.json /tmp/keep/ || exit 0
+          git add data/buy_watchlist_${{ matrix.universe }}.json data/strength_${{ matrix.universe }}.json
           git diff --staged --quiet || git commit -q -m "Update BUY watchlist (${{ matrix.universe }})"
           for attempt in 1 2 3 4 5; do
             git push && break
             echo "Push attempt $attempt failed - taking the latest main and re-applying the new data..."
             git fetch -q origin main
             git reset -q --hard origin/main
-            cp -f /tmp/keep/buy_watchlist_${{ matrix.universe }}.json data/
-            git add data/buy_watchlist_${{ matrix.universe }}.json
+            cp -f /tmp/keep/*.json data/
+            git add data/buy_watchlist_${{ matrix.universe }}.json data/strength_${{ matrix.universe }}.json
             git diff --staged --quiet || git commit -q -m "Update BUY watchlist (${{ matrix.universe }})"
             sleep 5
           done
