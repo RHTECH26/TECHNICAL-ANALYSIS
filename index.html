@@ -1310,6 +1310,9 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
         <span class="ps-lab">WATCH &lt;</span><input type="number" id="ps-t2" class="ps-in ps-num" min="0" max="100">
         <span class="ps-lab">EXIT &lt;</span><input type="number" id="ps-t1" class="ps-in ps-num" min="0" max="100">
       </div>
+      <div class="my-actions">
+        <span class="ps-lab"><b>Growth &amp; valuation</b> (Indian stocks) — fwd EPS growth (next year) at least</span><input type="number" id="ps-gm" class="ps-in ps-num" min="0" max="200"><span class="ps-lab">%  · fair-value band ±</span><input type="number" id="ps-bd" class="ps-in ps-num" min="0" max="100"><span class="ps-lab">% (above = Undervalued, below = Overvalued)</span>
+      </div>
       <div class="gl-note" id="ps-anch" style="margin:6px 0 0;"></div>
     </div>
 
@@ -3480,6 +3483,7 @@ html[data-locked="1"]{overflow:hidden;}
 .ps-act{display:inline-block; font-size:11px; font-weight:800; letter-spacing:.05em; padding:3px 9px; border-radius:99px; color:#fff;}
 .ps-INC{background:#1f8f4e;} .ps-HOLD{background:#64748b;} .ps-WATCH{background:#d98a00;} .ps-EXIT{background:#c0392b;} .ps-NA{background:#9aa0a6;}
 .ps-t{font-weight:800; display:inline-block; width:18px; text-align:center;} .ps-t.u{color:#1f8f4e;} .ps-t.d{color:#c0392b;} .ps-t.n{color:var(--muted);}
+.ps-v{display:inline-block; font-size:11px; font-weight:700; padding:2px 7px; border-radius:99px; color:#fff;} .ps-vU{background:#1f8f4e;} .ps-vF{background:#64748b;} .ps-vO{background:#c0392b;}
 </style>
 
 <script>
@@ -5778,7 +5782,7 @@ html[data-locked="1"]{overflow:hidden;}
 </script><script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
-  var KEY = 'rh-pscan-v1', S = {portfolios: [], cfg: {sh: '10', sl: '10', dh: '', dl: '', t1: 40, t2: 55, t3: 75}}, D = {}, started = false, sortK = 'wt', sortD = -1, selId = '';
+  var KEY = 'rh-pscan-v1', S = {portfolios: [], cfg: {sh: '10', sl: '10', dh: '', dl: '', t1: 40, t2: 55, t3: 75, gmin: 15, band: 10}}, D = {}, G = null, started = false, sortK = 'wt', sortD = -1, selId = '';
   var FILES = ['stocks', 'india_etf', 'global_etf'], PREF = {'ALLIANCE': ['stocks', 'india_etf', 'global_etf'], 'DOVETAIL': ['stocks', 'india_etf', 'global_etf'], 'INDIAN ETF': ['india_etf', 'stocks', 'global_etf'], 'GLOBAL ETF': ['global_etf', 'india_etf', 'stocks']};
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function num(v, d){ return (v == null || isNaN(v)) ? '–' : Number(v).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
@@ -5790,7 +5794,8 @@ html[data-locked="1"]{overflow:hidden;}
   function cur(){ return S.portfolios.filter(function(p){ return p.id === selId; })[0]; }
 
   function loadData(){
-    started = true; var left = FILES.length;
+    started = true; var left = FILES.length + 1;
+    fetch('data/growth.json?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ G = {}; (j.rows || []).forEach(function(x){ if(x.s) G[String(x.s).toUpperCase()] = x; }); }).catch(function(){ G = null; }).then(function(){ if(--left === 0) render(); });
     FILES.forEach(function(u){
       fetch('data/strength_' + u + '.json?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ D[u] = j; }).catch(function(){ D[u] = null; }).then(function(){ if(--left === 0) render(); });
     });
@@ -5800,7 +5805,7 @@ html[data-locked="1"]{overflow:hidden;}
     var sz = sizes();
     ['ps-sh', 'ps-sl'].forEach(function(id){ $(id).innerHTML = sz.map(function(s){ return '<option value="' + s + '">' + s + '</option>'; }).join('') + '<option value="custom">Custom date…</option>'; });
     $('ps-sh').value = S.cfg.sh; $('ps-sl').value = S.cfg.sl; $('ps-dh').value = S.cfg.dh || ''; $('ps-dl').value = S.cfg.dl || '';
-    $('ps-dh').hidden = S.cfg.sh !== 'custom'; $('ps-dl').hidden = S.cfg.sl !== 'custom'; $('ps-t1').value = S.cfg.t1; $('ps-t2').value = S.cfg.t2; $('ps-t3').value = S.cfg.t3;
+    $('ps-dh').hidden = S.cfg.sh !== 'custom'; $('ps-dl').hidden = S.cfg.sl !== 'custom'; $('ps-gm').value = S.cfg.gmin; $('ps-bd').value = S.cfg.band; $('ps-t1').value = S.cfg.t1; $('ps-t2').value = S.cfg.t2; $('ps-t3').value = S.cfg.t3;
   }
   function fillPort(){
     var ps = S.portfolios.slice().sort(function(a, b){ return a.month < b.month ? 1 : a.month > b.month ? -1 : a.strategy.localeCompare(b.strategy); });
@@ -5809,10 +5814,22 @@ html[data-locked="1"]{overflow:hidden;}
   }
   // ---------- matching a symbol to the scanner data
   function clean(s){ return String(s || '').trim().toUpperCase().replace(/^(NSE|BSE|NASDAQ|NYSE|AMEX|ARCA):/, '').replace(/\.(NS|BO)$/, '').replace(/\s+/g, ''); }
+  var STOP = {LTD: 1, LIMITED: 1, THE: 1, AND: 1, OF: 1, CO: 1, CORP: 1, CORPORATION: 1, INC: 1, PLC: 1, PVT: 1, PRIVATE: 1};
+  function toks(s){ var t = String(s || '').toUpperCase().replace(/&/g, ' AND ').replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(function(w){ return w && !STOP[w]; }); var o = {}; t.forEach(function(w){ o[w] = 1; }); return o; }
+  function nameIdx(J){ if(!J._ni){ J._ni = Object.keys(J.rows).map(function(k){ return {k: k, t: toks(J.rows[k].n)}; }); } return J._ni; }
+  function nameMatch(sym, J){
+    var a = toks(sym), na = Object.keys(a).length; if(na < 1) return null;
+    var best = null, bs = 0;
+    nameIdx(J).forEach(function(x){ var inter = 0, nb = 0; for(var w in x.t){ nb++; if(a[w]) inter++; } var un = na + nb - inter; var sc = un ? inter / un : 0; if(sc > bs){ bs = sc; best = x.k; } });
+    return bs >= 0.6 ? best : null;
+  }
   function find(sym, strat){
     var k = clean(sym), order = PREF[strat] || FILES;
     for(var i = 0; i < order.length; i++){ var J = D[order[i]]; if(!J) continue;
-      var r = J.rows[k] || J.rows[String(sym).trim().toUpperCase()] || J.rows[k.replace('&', '')]; if(r) return {r: r, J: J, u: order[i]}; }
+      var r = J.rows[k] || J.rows[String(sym).trim().toUpperCase()] || J.rows[k.replace('&', '')]; if(r) return {r: r, J: J, u: order[i], key: k}; }
+    if(/\s/.test(String(sym).trim()) || String(sym).trim().length > 12){   // a company name instead of a symbol
+      for(var i2 = 0; i2 < order.length; i2++){ var J2 = D[order[i2]]; if(!J2) continue; var kk = nameMatch(sym, J2); if(kk) return {r: J2.rows[kk], J: J2, u: order[i2], key: kk}; }
+    }
     return null;
   }
   // gain versus the benchmark since the benchmark's swing (chosen size) or since a custom date (that week's close)
@@ -5825,27 +5842,33 @@ html[data-locked="1"]{overflow:hidden;}
     return ((r.c / pa - 1) - (J.bench_last / ba - 1)) * 100;
   }
   // ---------- strength score (0-100) and the suggestion
-  function score(r, J){
+  function score(r, J, gr){
     var eh = exFor(r, J, 'h'), el = exFor(r, J, 'l'), pts = {}, why = [];
     var trend = function(v, full){ return v > 0 ? full : 0; };
     var lin = function(x, full, span){ if(x == null) return 0; return x >= 100 ? full : full * Math.max(0, 1 - (100 - x) / span); };
     var ex = function(x, full){ if(x == null) return 0; return x > 0 ? full : full * Math.max(0, 1 + x / 10); };
-    pts.d = trend(r.d, 18); pts.w = trend(r.w, 14); pts.m = trend(r.m, 8);
-    pts.R = lin(r.R, 15, 5); pts.M = lin(r.M, 15, 5); pts.h = ex(eh, 15); pts.l = ex(el, 15);
-    var tot = pts.d + pts.w + pts.m + pts.R + pts.M + pts.h + pts.l;
-    if(r.d <= 0) why.push('daily COT down'); if(r.w <= 0) why.push('weekly COT down'); if(r.m <= 0) why.push('monthly COT down');
-    if(r.R != null && r.R < 100) why.push('RS-Ratio below 100'); if(r.M != null && r.M < 100) why.push('RS-Momentum below 100');
-    if(eh != null && eh <= 0) why.push('behind index since its swing high'); if(el != null && el <= 0) why.push('behind index since its swing low');
-    var allGood = r.d > 0 && r.R >= 100 && r.M >= 100;
+    pts.d = trend(r.d, 14); pts.w = trend(r.w, 11); pts.m = trend(r.m, 7);
+    pts.R = lin(r.R, 12, 5); pts.M = lin(r.M, 12, 5); pts.h = ex(eh, 12); pts.l = ex(el, 12);
+    var tech = pts.d + pts.w + pts.m + pts.R + pts.M + pts.h + pts.l, tot = tech * 100 / 80, eg = null, fvd = null, val = null, g = null;
+    if(gr){ eg = gr.eg1 == null ? null : gr.eg1; fvd = gr.fvd == null ? null : gr.fvd; }
+    if(eg != null || fvd != null){
+      var gp = eg == null ? 0 : eg >= S.cfg.gmin ? 10 : Math.max(0, 10 * eg / S.cfg.gmin);
+      val = fvd == null ? null : fvd > S.cfg.band ? 'Undervalued' : fvd < -S.cfg.band ? 'Overvalued' : 'Fairly valued';
+      var vp = val == null ? 0 : val === 'Undervalued' ? 10 : val === 'Fairly valued' ? 6 : 0;
+      tot = tech + gp + vp; g = true;
+      if(eg == null || eg < S.cfg.gmin) why.push('fwd EPS growth ' + (eg == null ? 'n/a' : num(eg, 0) + '%') + ' (below ' + S.cfg.gmin + '%)');
+      if(val === 'Overvalued') why.push('overvalued vs fair value');
+    }
+    var allGood = r.d > 0 && r.R >= 100 && r.M >= 100 && (!g || ((eg != null && eg >= S.cfg.gmin) && val !== 'Overvalued'));
     var act = tot < S.cfg.t1 ? 'EXIT' : tot < S.cfg.t2 ? 'WATCH' : (tot >= S.cfg.t3 && allGood) ? 'INCREASE' : 'HOLD';
     if(!why.length) why.push('all signals positive');
-    return {score: tot, eh: eh, el: el, act: act, why: why.join(' · ')};
+    return {score: tot, eh: eh, el: el, eg: eg, fvd: fvd, val: val, act: act, why: why.join(' · ')};
   }
   function build(){
     var c = cur(); if(!c) return null;
     var rows = c.rows.map(function(x){
       var f = find(x.sym, c.strategy), o = {sym: x.sym, wt: x.w, found: !!f};
-      if(f){ var s = score(f.r, f.J); o.name = f.r.n; o.d = f.r.d; o.w = f.r.w; o.m = f.r.m; o.R = f.r.R; o.M = f.r.M; o.eh = s.eh; o.el = s.el; o.score = s.score; o.act = s.act; o.why = s.why; o.bench = f.J.bench; o.asof = f.J.asof; o.y = f.r.y; o.u = f.u; }
+      if(f){ var gr = (f.u === 'stocks' && G) ? G[String(f.key).toUpperCase()] : null; var s = score(f.r, f.J, gr); o.eg = s.eg; o.fvd = s.fvd; o.val = s.val; o.name = f.r.n; o.d = f.r.d; o.w = f.r.w; o.m = f.r.m; o.R = f.r.R; o.M = f.r.M; o.eh = s.eh; o.el = s.el; o.score = s.score; o.act = s.act; o.why = s.why; o.bench = f.J.bench; o.asof = f.J.asof; o.y = f.r.y; o.u = f.u; o.key = f.key; }
       else { o.name = ''; o.act = 'NO DATA'; o.why = 'not in the scanned universe (check the symbol)'; }
       return o;
     });
@@ -5874,17 +5897,17 @@ html[data-locked="1"]{overflow:hidden;}
     $('ps-stats').innerHTML = [['Portfolio strength', wsum ? num(ws / wsum, 0) + ' / 100' : '–', 'weight-averaged score'], ['INCREASE', rows.filter(function(x){ return x.act === 'INCREASE'; }).length, P('INCREASE')], ['HOLD', rows.filter(function(x){ return x.act === 'HOLD'; }).length, P('HOLD')], ['WATCH', rows.filter(function(x){ return x.act === 'WATCH'; }).length, P('WATCH')], ['EXIT', rows.filter(function(x){ return x.act === 'EXIT'; }).length, P('EXIT')], ['No data', rows.filter(function(x){ return !x.found; }).length, 'symbols not found']]
       .map(function(x){ return '<div class="mtile"><div class="k">' + x[0] + '</div><div class="v" style="font-size:20px;">' + esc(x[1]) + '</div><div class="d">' + esc(x[2]) + '</div></div>'; }).join('');
     rows.sort(function(a, b){ var x = a[sortK], y = b[sortK]; if(sortK === 'sym' || sortK === 'act'){ return String(x || '').localeCompare(String(y || '')) * sortD; } if(x == null) x = -1e9; if(y == null) y = -1e9; return (x < y ? -1 : x > y ? 1 : 0) * sortD; });
-    var cols = [['sym', 'Symbol', 'l'], ['wt', 'Weight %'], ['score', 'Strength'], ['d', 'COT D / W / M'], ['R', 'RS-Ratio'], ['M', 'RS-Mom'], ['eh', 'vs index swing high'], ['el', 'vs index swing low'], ['why', 'Why', 'l'], ['act', 'Action']];
+    var cols = [['sym', 'Symbol', 'l'], ['wt', 'Weight %'], ['score', 'Strength'], ['d', 'COT D / W / M'], ['R', 'RS-Ratio'], ['M', 'RS-Mom'], ['eh', 'vs index swing high'], ['el', 'vs index swing low'], ['eg', 'Fwd EPS growth (1Y)'], ['fvd', 'Valuation'], ['why', 'Why', 'l'], ['act', 'Action']];
     var th = '<th class="l">#</th>' + cols.map(function(c){ return '<th class="sortable ' + (c[2] || '') + '" data-k="' + c[0] + '">' + c[1] + (sortK === c[0] ? (sortD > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('');
     var colr = function(s){ return s >= S.cfg.t3 ? '#1f8f4e' : s >= S.cfg.t2 ? '#64748b' : s >= S.cfg.t1 ? '#d98a00' : '#c0392b'; };
     var body = rows.map(function(x, i){
-      var link = x.found ? (x.u === 'global_etf' ? 'https://finance.yahoo.com/quote/' + encodeURIComponent(x.y) : 'https://www.tradingview.com/chart/?symbol=NSE:' + encodeURIComponent(clean(x.sym).replace('&', '_'))) : '';
-      return '<tr><td class="l" style="color:var(--muted);">' + (i + 1) + '</td><td class="l">' + (link ? '<a target="_blank" rel="noopener" href="' + link + '" style="color:var(--ink);font-weight:700;text-decoration:none;">' + esc(x.sym) + '</a>' : '<b>' + esc(x.sym) + '</b>') + '<span class="nm" title="' + esc(x.name) + '">' + esc(x.name) + '</span></td><td>' + num(x.wt, 2) + '</td>' +
-        (x.found ? '<td><b>' + num(x.score, 0) + '</b><span class="ps-bar"><i style="width:' + Math.round(x.score) + '%;background:' + colr(x.score) + '"></i></span></td><td>' + tri(x.d) + tri(x.w) + tri(x.m) + '</td><td>' + num(x.R, 1) + '</td><td>' + num(x.M, 1) + '</td><td>' + pc(x.eh, 1) + '</td><td>' + pc(x.el, 1) + '</td>' : '<td colspan="6" style="color:var(--muted);">–</td>') +
+      var link = x.found ? (x.u === 'global_etf' ? 'https://finance.yahoo.com/quote/' + encodeURIComponent(x.y) : 'https://www.tradingview.com/chart/?symbol=NSE:' + encodeURIComponent(String(x.key || clean(x.sym)).replace('&', '_'))) : '';
+      return '<tr><td class="l" style="color:var(--muted);">' + (i + 1) + '</td><td class="l">' + (link ? '<a target="_blank" rel="noopener" href="' + link + '" style="color:var(--ink);font-weight:700;text-decoration:none;">' + esc(x.sym) + '</a>' + (x.key && clean(x.sym) !== x.key ? '<span class="nm" style="font-size:11px;color:var(--muted);">→ ' + esc(x.key) + '</span>' : '') : '<b>' + esc(x.sym) + '</b>') + '<span class="nm" title="' + esc(x.name) + '">' + esc(x.name) + '</span></td><td>' + num(x.wt, 2) + '</td>' +
+        (x.found ? '<td><b>' + num(x.score, 0) + '</b><span class="ps-bar"><i style="width:' + Math.round(x.score) + '%;background:' + colr(x.score) + '"></i></span></td><td>' + tri(x.d) + tri(x.w) + tri(x.m) + '</td><td>' + num(x.R, 1) + '</td><td>' + num(x.M, 1) + '</td><td>' + pc(x.eh, 1) + '</td><td>' + pc(x.el, 1) + '</td><td>' + (x.eg == null ? '–' : '<span class="' + (x.eg >= S.cfg.gmin ? 'up' : 'down') + '">' + (x.eg > 0 ? '+' : '') + num(x.eg, 1) + '%</span>') + '</td><td>' + (x.val ? '<span class="ps-v ps-v' + x.val.charAt(0) + '">' + x.val + '</span> <span style="color:var(--muted);font-size:11px;">' + (x.fvd > 0 ? '+' : '') + num(x.fvd, 0) + '%</span>' : '–') + '</td>' : '<td colspan="8" style="color:var(--muted);">–</td>') +
         '<td class="why l">' + esc(x.why) + '</td><td><span class="ps-act ps-' + (x.act === 'INCREASE' ? 'INC' : x.act === 'NO DATA' ? 'NA' : x.act) + '">' + x.act + '</span></td></tr>';
     }).join('');
     $('ps-table').innerHTML = '<thead><tr>' + th + '</tr></thead><tbody>' + body + '</tbody>';
-    $('ps-note').innerHTML = 'Strength score (0–100): COT trend 40 (daily 18, weekly 14, monthly 8) · RS-Ratio 15 · RS-Momentum 15 · vs index swing high 15 · vs index swing low 15. RRG values below 100 and negative "vs index" numbers lose points gradually. <b>INCREASE</b> needs a score ≥ ' + S.cfg.t3 + ' and daily COT up with RS-Ratio and RS-Momentum ≥ 100; <b>HOLD</b> is the middle; <b>WATCH</b> &lt; ' + S.cfg.t2 + '; <b>EXIT</b> &lt; ' + S.cfg.t1 + '. Benchmarks: Nifty 500 for Indian stocks/ETFs, Nasdaq Composite for global ETFs. Weekly and monthly COT use the bar still forming. A suggestion is an aid, not an instruction.' +
+    $('ps-note').innerHTML = 'Strength score (0–100). Technical 80: COT trend 32 (daily 14, weekly 11, monthly 7) · RS-Ratio 12 · RS-Momentum 12 · vs index swing high 12 · vs index swing low 12. Indian stocks add Growth &amp; Valuation 20: forward EPS growth for the next year (10 points when ≥ ' + S.cfg.gmin + '%, less below it) and valuation from the Growth &amp; Valuation fair value (Undervalued 10, Fairly valued 6, Overvalued 0; fair = within ±' + S.cfg.band + '% of fair value). ETFs and stocks without estimates are scored on the technical part alone, scaled to 100. RRG values below 100 and negative "vs index" numbers lose points gradually. <b>INCREASE</b> needs a score ≥ ' + S.cfg.t3 + ', daily COT up, RS-Ratio and RS-Momentum ≥ 100, and (for stocks with estimates) forward EPS growth ≥ ' + S.cfg.gmin + '% and not overvalued; <b>HOLD</b> is the middle; <b>WATCH</b> &lt; ' + S.cfg.t2 + '; <b>EXIT</b> &lt; ' + S.cfg.t1 + '. Benchmarks: Nifty 500 for Indian stocks/ETFs, Nasdaq Composite for global ETFs. Weekly and monthly COT use the bar still forming. A suggestion is an aid, not an instruction.' +
       (miss.length ? '<br>⚠ Data file missing for: ' + miss.join(', ') : '');
   }
   // ---------- reading a file
@@ -5939,7 +5962,7 @@ html[data-locked="1"]{overflow:hidden;}
     var B = build(); if(!B) return;
     var q = function(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var T = function(v){ return v > 0 ? 'Up' : v < 0 ? 'Down' : ''; };
-    var out = [['Symbol', 'Name', 'Weight %', 'Strength', 'COT daily', 'COT weekly', 'COT monthly', 'RS-Ratio', 'RS-Momentum', 'vs index swing high %', 'vs index swing low %', 'Why', 'Action']].concat(B.rows.map(function(x){ return [x.sym, x.name, x.wt, x.score == null ? '' : Math.round(x.score), T(x.d), T(x.w), T(x.m), x.R, x.M, x.eh, x.el, x.why, x.act]; }));
+    var out = [['Symbol', 'Name', 'Weight %', 'Strength', 'COT daily', 'COT weekly', 'COT monthly', 'RS-Ratio', 'RS-Momentum', 'vs index swing high %', 'vs index swing low %', 'Fwd EPS growth 1Y %', 'Valuation', 'Fair value vs CMP %', 'Why', 'Action']].concat(B.rows.map(function(x){ return [x.sym, x.name, x.wt, x.score == null ? '' : Math.round(x.score), T(x.d), T(x.w), T(x.m), x.R, x.M, x.eh, x.el, x.eg, x.val || '', x.fvd, x.why, x.act]; }));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.map(function(l){ return l.map(q).join(','); }).join('\n')], {type: 'text/csv'})); a.download = 'portfolio_scan_' + B.c.strategy.replace(/\s+/g, '_') + '_' + B.c.month + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   }
   // ---------- events
@@ -5949,7 +5972,7 @@ html[data-locked="1"]{overflow:hidden;}
   $('ps-file').addEventListener('change', function(){ onFile(this.files[0]); });
   $('ps-sel').addEventListener('change', function(){ selId = this.value; render(); });
   $('ps-del').addEventListener('click', function(){ var c = cur(); if(!c) return; if(!window.confirm('Delete ' + lbl(c) + '?')) return; S.portfolios = S.portfolios.filter(function(p){ return p.id !== c.id; }); selId = ''; save(); render(); });
-  [['ps-sh', 'sh'], ['ps-sl', 'sl'], ['ps-dh', 'dh'], ['ps-dl', 'dl'], ['ps-t1', 't1'], ['ps-t2', 't2'], ['ps-t3', 't3']].forEach(function(p){ $(p[0]).addEventListener('change', function(){ S.cfg[p[1]] = (p[1] === 'sh' || p[1] === 'sl' || p[1] === 'dh' || p[1] === 'dl') ? this.value : +this.value; save(); render(); }); });
+  [['ps-gm', 'gmin'], ['ps-bd', 'band'], ['ps-sh', 'sh'], ['ps-sl', 'sl'], ['ps-dh', 'dh'], ['ps-dl', 'dl'], ['ps-t1', 't1'], ['ps-t2', 't2'], ['ps-t3', 't3']].forEach(function(p){ $(p[0]).addEventListener('change', function(){ S.cfg[p[1]] = (p[1] === 'sh' || p[1] === 'sl' || p[1] === 'dh' || p[1] === 'dl') ? this.value : +this.value; save(); render(); }); });
   $('ps-table').addEventListener('click', function(e){ var th = e.target.closest('th'); if(!th || !th.dataset.k) return; var k = th.dataset.k; sortD = (sortK === k) ? -sortD : (k === 'sym' || k === 'act' ? 1 : -1); sortK = k; render(); });
   $('ps-csv').addEventListener('click', csvOut);
   $('ps-bak').addEventListener('click', function(){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: 'application/json'})); a.download = 'portfolio_scanner_backup.json'; document.body.appendChild(a); a.click(); a.remove(); });
