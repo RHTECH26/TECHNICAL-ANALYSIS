@@ -114,6 +114,14 @@ def scan_universe(uid, G_bench=None):
         raise SystemExit("only %d of %d securities downloaded for %s - stopping so the old file is kept" % (len(fresh), len(uni), uid))
     P = G.prepare(fresh, bser, cal, perf_bench=bser, cash_px=None, meta=None)
     rows, n = scan_matrices(P, cal, uni)
+    try:                                # raw strength data of EVERY security for the PORTFOLIO SCANNER tab
+        import scan_strength
+        sd = scan_strength.build(fresh, bser, cal, P, uni)
+        sd.update(updated=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), id=uid, label=meta["label"], bench=meta["bench_name"])
+        sz = G.write_json(os.path.join(OUT_DIR, "strength_%s.json" % uid), sd)
+        print(f"Strength data: {len(sd['rows'])} securities, {sz // 1024} KB", flush=True)
+    except Exception as e:
+        print("WARNING: strength data not written:", type(e).__name__, e, flush=True)
     out = dict(updated=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), asof=str(last_bench.date()), id=uid, label=meta["label"],
                bench=meta["bench_name"], universe=len(uni), scanned=len(fresh), failed=failed, stale=stale, count=len(rows),
                new_today=sum(1 for r in rows if r["days_all"] == 1), rows=rows)

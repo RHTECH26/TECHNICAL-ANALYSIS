@@ -249,6 +249,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   <button role="tab" aria-selected="false" data-panel="growth">Growth &amp; Valuation</button>
   <button role="tab" aria-selected="false" data-panel="mp">Model Portfolio</button>
   <button role="tab" aria-selected="false" data-panel="bwl">BUY Watchlist</button>
+  <button role="tab" aria-selected="false" data-panel="ps">Portfolio Scanner</button>
   <button role="tab" aria-selected="false" data-panel="rhgo">RH Global Opportunities</button>
 </nav>
 
@@ -1269,6 +1270,54 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
       </div>
       <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="bwl-table"></table></div>
       <div class="gl-note" id="bwl-note"></div>
+    </div>
+  </div>
+</section>
+<section class="panel" id="panel-ps">
+  <div class="card" id="ps-card">
+    <h4>Portfolio scanner<span class="asof" id="ps-asof"></span></h4>
+    <div class="gl-note" style="margin-top:0;">Upload each strategy's portfolio (CSV or Excel with <b>Symbol</b> and <b>Weight</b> columns). Every holding is scored 0–100 on the BUY-watchlist strategy — multi-timeframe COT trend, RRG RS-Ratio &amp; RS-Momentum, and gain versus the index since its swing high and swing low — and gets an <b>INCREASE / HOLD / WATCH / EXIT</b> suggestion. Upload a new file every month; older uploads stay saved.</div>
+
+    <div class="ps-box">
+      <b>1. Add a portfolio</b>
+      <div class="my-actions">
+        <select id="ps-strat" class="ps-in"><option>ALLIANCE</option><option>DOVETAIL</option><option>INDIAN ETF</option><option>GLOBAL ETF</option></select>
+        <label class="ps-lab">Month <input type="month" id="ps-month" class="ps-in"></label>
+        <label class="echip ps-file">Choose CSV / Excel file<input type="file" id="ps-file" accept=".csv,.txt,.xlsx,.xls" hidden></label>
+        <span class="ps-lab" id="ps-fname"></span>
+      </div>
+      <div class="gl-msg" id="ps-upmsg" style="margin-top:8px;" hidden></div>
+    </div>
+
+    <div class="ps-box">
+      <b>2. View</b>
+      <div class="my-actions">
+        <select id="ps-sel" class="ps-in" style="min-width:230px;"></select>
+        <button type="button" class="echip" id="ps-del">Delete this portfolio</button>
+        <span style="flex:1;"></span>
+        <button type="button" class="echip" id="ps-csv">⬇ Excel (CSV)</button>
+        <button type="button" class="echip" id="ps-bak">Backup</button>
+        <label class="echip">Restore<input type="file" id="ps-rest" accept=".json" hidden></label>
+      </div>
+      <div class="my-actions">
+        <span class="ps-lab"><b>Index swing</b> (bars each side, or a custom date) — high:</span>
+        <select id="ps-sh" class="ps-in"></select>
+        <input type="date" id="ps-dh" class="ps-in" hidden title="Swing HIGH date of the benchmark">
+        <span class="ps-lab">low:</span>
+        <select id="ps-sl" class="ps-in"></select>
+        <input type="date" id="ps-dl" class="ps-in" hidden title="Swing LOW date of the benchmark">
+        <span class="ps-lab" style="margin-left:8px;"><b>Action cut-offs</b> — INCREASE ≥</span><input type="number" id="ps-t3" class="ps-in ps-num" min="0" max="100">
+        <span class="ps-lab">WATCH &lt;</span><input type="number" id="ps-t2" class="ps-in ps-num" min="0" max="100">
+        <span class="ps-lab">EXIT &lt;</span><input type="number" id="ps-t1" class="ps-in ps-num" min="0" max="100">
+      </div>
+      <div class="gl-note" id="ps-anch" style="margin:6px 0 0;"></div>
+    </div>
+
+    <div class="gl-msg" id="ps-msg">Add a portfolio above to begin.</div>
+    <div id="ps-body" hidden>
+      <div class="bwl-stats" id="ps-stats"></div>
+      <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="ps-table"></table></div>
+      <div class="gl-note" id="ps-note"></div>
     </div>
   </div>
 </section>
@@ -3423,6 +3472,14 @@ html[data-locked="1"]{overflow:hidden;}
 .rrg-skip table{width:100%; min-width:0; border:none; font-size:12px;}
 #panel-rs .rrg-skip td{text-align:left; padding:6px 12px; vertical-align:top;}
 #panel-rs .rrg-skip td:first-child{white-space:nowrap;}
+.ps-box{border:1px solid var(--line); background:var(--surface-2); border-radius:10px; padding:12px 14px; margin:12px 0;}
+.ps-in{padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px;}
+.ps-num{width:62px;} .ps-lab{font-size:12.5px; color:var(--muted);} .ps-file{cursor:pointer;}
+#ps-table th.sortable{cursor:pointer; user-select:none;} #ps-table td .nm{white-space:normal; max-width:260px;} #ps-table td.why{white-space:normal; min-width:200px; max-width:300px; text-align:left; font-size:12px; color:var(--ink-soft);}
+.ps-bar{display:inline-block; width:46px; height:7px; border-radius:4px; background:var(--line); vertical-align:middle; margin-left:6px; overflow:hidden;} .ps-bar i{display:block; height:100%;}
+.ps-act{display:inline-block; font-size:11px; font-weight:800; letter-spacing:.05em; padding:3px 9px; border-radius:99px; color:#fff;}
+.ps-INC{background:#1f8f4e;} .ps-HOLD{background:#64748b;} .ps-WATCH{background:#d98a00;} .ps-EXIT{background:#c0392b;} .ps-NA{background:#9aa0a6;}
+.ps-t{font-weight:800; display:inline-block; width:18px; text-align:center;} .ps-t.u{color:#1f8f4e;} .ps-t.d{color:#c0392b;} .ps-t.n{color:var(--muted);}
 </style>
 
 <script>
@@ -5718,4 +5775,187 @@ html[data-locked="1"]{overflow:hidden;}
   $('bwl-csv').addEventListener('click', csv);
   setInterval(function(){ if(started && !document.hidden && $('panel-bwl').classList.contains('active')) loadAll(); }, 30 * 60 * 1000);
 })();
+</script><script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var KEY = 'rh-pscan-v1', S = {portfolios: [], cfg: {sh: '10', sl: '10', dh: '', dl: '', t1: 40, t2: 55, t3: 75}}, D = {}, started = false, sortK = 'wt', sortD = -1, selId = '';
+  var FILES = ['stocks', 'india_etf', 'global_etf'], PREF = {'ALLIANCE': ['stocks', 'india_etf', 'global_etf'], 'DOVETAIL': ['stocks', 'india_etf', 'global_etf'], 'INDIAN ETF': ['india_etf', 'stocks', 'global_etf'], 'GLOBAL ETF': ['global_etf', 'india_etf', 'stocks']};
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function num(v, d){ return (v == null || isNaN(v)) ? '–' : Number(v).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+  function pc(v, d){ if(v == null || isNaN(v)) return '–'; return '<span class="' + (v > 0 ? 'up' : v < 0 ? 'down' : '') + '">' + (v > 0 ? '+' : '') + num(v, d) + '%</span>'; }
+  function load(){ try{ var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if(j && j.portfolios){ S.portfolios = j.portfolios; S.cfg = Object.assign(S.cfg, j.cfg || {}); } }catch(e){} }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ msg('Could not save in this browser (storage blocked). Use Backup to keep a copy.', true); } }
+  function msg(t, bad){ var m = $('ps-upmsg'); m.hidden = !t; m.innerHTML = t || ''; m.style.color = bad ? '#c0392b' : ''; }
+  function lbl(p){ return p.strategy + ' — ' + p.month + ' (' + p.rows.length + ' holdings)'; }
+  function cur(){ return S.portfolios.filter(function(p){ return p.id === selId; })[0]; }
+
+  function loadData(){
+    started = true; var left = FILES.length;
+    FILES.forEach(function(u){
+      fetch('data/strength_' + u + '.json?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ D[u] = j; }).catch(function(){ D[u] = null; }).then(function(){ if(--left === 0) render(); });
+    });
+  }
+  function sizes(){ var J = D.stocks || D.india_etf || D.global_etf; return J ? J.swings : [5, 10, 15, 20]; }
+  function fillSel(){
+    var sz = sizes();
+    ['ps-sh', 'ps-sl'].forEach(function(id){ $(id).innerHTML = sz.map(function(s){ return '<option value="' + s + '">' + s + '</option>'; }).join('') + '<option value="custom">Custom date…</option>'; });
+    $('ps-sh').value = S.cfg.sh; $('ps-sl').value = S.cfg.sl; $('ps-dh').value = S.cfg.dh || ''; $('ps-dl').value = S.cfg.dl || '';
+    $('ps-dh').hidden = S.cfg.sh !== 'custom'; $('ps-dl').hidden = S.cfg.sl !== 'custom'; $('ps-t1').value = S.cfg.t1; $('ps-t2').value = S.cfg.t2; $('ps-t3').value = S.cfg.t3;
+  }
+  function fillPort(){
+    var ps = S.portfolios.slice().sort(function(a, b){ return a.month < b.month ? 1 : a.month > b.month ? -1 : a.strategy.localeCompare(b.strategy); });
+    if(!cur()) selId = ps.length ? ps[0].id : '';
+    $('ps-sel').innerHTML = ps.length ? ps.map(function(p){ return '<option value="' + p.id + '"' + (p.id === selId ? ' selected' : '') + '>' + esc(lbl(p)) + '</option>'; }).join('') : '<option value="">(no portfolio saved yet)</option>';
+  }
+  // ---------- matching a symbol to the scanner data
+  function clean(s){ return String(s || '').trim().toUpperCase().replace(/^(NSE|BSE|NASDAQ|NYSE|AMEX|ARCA):/, '').replace(/\.(NS|BO)$/, '').replace(/\s+/g, ''); }
+  function find(sym, strat){
+    var k = clean(sym), order = PREF[strat] || FILES;
+    for(var i = 0; i < order.length; i++){ var J = D[order[i]]; if(!J) continue;
+      var r = J.rows[k] || J.rows[String(sym).trim().toUpperCase()] || J.rows[k.replace('&', '')]; if(r) return {r: r, J: J, u: order[i]}; }
+    return null;
+  }
+  // gain versus the benchmark since the benchmark's swing (chosen size) or since a custom date (that week's close)
+  function weekIdx(J, ds){ if(!ds || !J.weeks) return -1; for(var i = 0; i < J.weeks.length; i++){ if(J.weeks[i] >= ds) return i; } return -1; }
+  function exFor(r, J, which){
+    var mode = S.cfg[which === 'h' ? 'sh' : 'sl'];
+    if(mode !== 'custom'){ var i = J.swings.indexOf(+mode); if(i < 0) i = 0; return r[which][i]; }
+    var w = weekIdx(J, S.cfg[which === 'h' ? 'dh' : 'dl']); if(w < 0 || !r.p) return null;
+    var pa = r.p[w], ba = J.bench_weekly[w]; if(!(pa > 0 && ba > 0) || !(r.c > 0)) return null;
+    return ((r.c / pa - 1) - (J.bench_last / ba - 1)) * 100;
+  }
+  // ---------- strength score (0-100) and the suggestion
+  function score(r, J){
+    var eh = exFor(r, J, 'h'), el = exFor(r, J, 'l'), pts = {}, why = [];
+    var trend = function(v, full){ return v > 0 ? full : 0; };
+    var lin = function(x, full, span){ if(x == null) return 0; return x >= 100 ? full : full * Math.max(0, 1 - (100 - x) / span); };
+    var ex = function(x, full){ if(x == null) return 0; return x > 0 ? full : full * Math.max(0, 1 + x / 10); };
+    pts.d = trend(r.d, 18); pts.w = trend(r.w, 14); pts.m = trend(r.m, 8);
+    pts.R = lin(r.R, 15, 5); pts.M = lin(r.M, 15, 5); pts.h = ex(eh, 15); pts.l = ex(el, 15);
+    var tot = pts.d + pts.w + pts.m + pts.R + pts.M + pts.h + pts.l;
+    if(r.d <= 0) why.push('daily COT down'); if(r.w <= 0) why.push('weekly COT down'); if(r.m <= 0) why.push('monthly COT down');
+    if(r.R != null && r.R < 100) why.push('RS-Ratio below 100'); if(r.M != null && r.M < 100) why.push('RS-Momentum below 100');
+    if(eh != null && eh <= 0) why.push('behind index since its swing high'); if(el != null && el <= 0) why.push('behind index since its swing low');
+    var allGood = r.d > 0 && r.R >= 100 && r.M >= 100;
+    var act = tot < S.cfg.t1 ? 'EXIT' : tot < S.cfg.t2 ? 'WATCH' : (tot >= S.cfg.t3 && allGood) ? 'INCREASE' : 'HOLD';
+    if(!why.length) why.push('all signals positive');
+    return {score: tot, eh: eh, el: el, act: act, why: why.join(' · ')};
+  }
+  function build(){
+    var c = cur(); if(!c) return null;
+    var rows = c.rows.map(function(x){
+      var f = find(x.sym, c.strategy), o = {sym: x.sym, wt: x.w, found: !!f};
+      if(f){ var s = score(f.r, f.J); o.name = f.r.n; o.d = f.r.d; o.w = f.r.w; o.m = f.r.m; o.R = f.r.R; o.M = f.r.M; o.eh = s.eh; o.el = s.el; o.score = s.score; o.act = s.act; o.why = s.why; o.bench = f.J.bench; o.asof = f.J.asof; o.y = f.r.y; o.u = f.u; }
+      else { o.name = ''; o.act = 'NO DATA'; o.why = 'not in the scanned universe (check the symbol)'; }
+      return o;
+    });
+    return {c: c, rows: rows};
+  }
+  function tri(v){ return v > 0 ? '<span class="ps-t u" title="up">▲</span>' : v < 0 ? '<span class="ps-t d" title="down">▼</span>' : '<span class="ps-t n">–</span>'; }
+  function render(){
+    fillSel(); fillPort();
+    var J0 = D.stocks || D.india_etf || D.global_etf;
+    $('ps-asof').textContent = J0 ? 'prices as of ' + J0.asof : '';
+    var miss = FILES.filter(function(u){ return !D[u]; });
+    var a = [], desc = function(w){ return S.cfg[w === 'h' ? 'sh' : 'sl'] === 'custom' ? 'custom date ' + (S.cfg[w === 'h' ? 'dh' : 'dl'] || '(pick a date)') : 'size ' + S.cfg[w === 'h' ? 'sh' : 'sl']; };
+    [['stocks', 'Nifty 500'], ['global_etf', 'Nasdaq Composite']].forEach(function(p){ var J = D[p[0]]; if(J && J.bench_anchors){
+      var hi = S.cfg.sh !== 'custom' ? J.bench_anchors[S.cfg.sh] : null, lo = S.cfg.sl !== 'custom' ? J.bench_anchors[S.cfg.sl] : null;
+      var bl = function(w, auto, ds){ if(auto) return auto.date + ' @ ' + num(auto.level, 0); var i = weekIdx(J, ds); return i < 0 ? '–' : ds + ' (week closing ' + J.weeks[i] + ' @ ' + num(J.bench_weekly[i], 0) + ')'; };
+      a.push('<b>' + J.bench + '</b> swing high from ' + bl('h', hi && hi.high, S.cfg.dh) + ' · swing low from ' + bl('l', lo && lo.low, S.cfg.dl)); } });
+    $('ps-anch').innerHTML = a.length ? 'Measured from — high: ' + desc('h') + ', low: ' + desc('l') + '. ' + a.join('  |  ') + (S.cfg.sh === 'custom' || S.cfg.sl === 'custom' ? '<br>A custom date uses the closing price of the week that contains that date.' : '') : '';
+    var B = build();
+    if(!B){ $('ps-body').hidden = true; $('ps-msg').hidden = false; $('ps-msg').textContent = 'Add a portfolio above to begin.'; return; }
+    if(!J0){ $('ps-body').hidden = true; $('ps-msg').hidden = false; $('ps-msg').innerHTML = 'The strength data files (data/strength_*.json) were not found yet. In GitHub open <b>Actions</b>, run <b>Update BUY Watchlist (India)</b> and <b>Update BUY Watchlist (Global ETFs)</b> once with <b>Run workflow</b>.'; return; }
+    $('ps-msg').hidden = true; $('ps-body').hidden = false;
+    var rows = B.rows, tw = rows.reduce(function(s, x){ return s + (x.wt || 0); }, 0) || 1;
+    var agg = {INCREASE: 0, HOLD: 0, WATCH: 0, EXIT: 0, 'NO DATA': 0}, ws = 0, wsum = 0;
+    rows.forEach(function(x){ agg[x.act] += x.wt || 0; if(x.score != null){ ws += x.score * (x.wt || 0); wsum += x.wt || 0; } });
+    var P = function(k){ return num(agg[k] / tw * 100, 1) + '% of weight'; };
+    $('ps-stats').innerHTML = [['Portfolio strength', wsum ? num(ws / wsum, 0) + ' / 100' : '–', 'weight-averaged score'], ['INCREASE', rows.filter(function(x){ return x.act === 'INCREASE'; }).length, P('INCREASE')], ['HOLD', rows.filter(function(x){ return x.act === 'HOLD'; }).length, P('HOLD')], ['WATCH', rows.filter(function(x){ return x.act === 'WATCH'; }).length, P('WATCH')], ['EXIT', rows.filter(function(x){ return x.act === 'EXIT'; }).length, P('EXIT')], ['No data', rows.filter(function(x){ return !x.found; }).length, 'symbols not found']]
+      .map(function(x){ return '<div class="mtile"><div class="k">' + x[0] + '</div><div class="v" style="font-size:20px;">' + esc(x[1]) + '</div><div class="d">' + esc(x[2]) + '</div></div>'; }).join('');
+    rows.sort(function(a, b){ var x = a[sortK], y = b[sortK]; if(sortK === 'sym' || sortK === 'act'){ return String(x || '').localeCompare(String(y || '')) * sortD; } if(x == null) x = -1e9; if(y == null) y = -1e9; return (x < y ? -1 : x > y ? 1 : 0) * sortD; });
+    var cols = [['sym', 'Symbol', 'l'], ['wt', 'Weight %'], ['score', 'Strength'], ['d', 'COT D / W / M'], ['R', 'RS-Ratio'], ['M', 'RS-Mom'], ['eh', 'vs index swing high'], ['el', 'vs index swing low'], ['why', 'Why', 'l'], ['act', 'Action']];
+    var th = '<th class="l">#</th>' + cols.map(function(c){ return '<th class="sortable ' + (c[2] || '') + '" data-k="' + c[0] + '">' + c[1] + (sortK === c[0] ? (sortD > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('');
+    var colr = function(s){ return s >= S.cfg.t3 ? '#1f8f4e' : s >= S.cfg.t2 ? '#64748b' : s >= S.cfg.t1 ? '#d98a00' : '#c0392b'; };
+    var body = rows.map(function(x, i){
+      var link = x.found ? (x.u === 'global_etf' ? 'https://finance.yahoo.com/quote/' + encodeURIComponent(x.y) : 'https://www.tradingview.com/chart/?symbol=NSE:' + encodeURIComponent(clean(x.sym).replace('&', '_'))) : '';
+      return '<tr><td class="l" style="color:var(--muted);">' + (i + 1) + '</td><td class="l">' + (link ? '<a target="_blank" rel="noopener" href="' + link + '" style="color:var(--ink);font-weight:700;text-decoration:none;">' + esc(x.sym) + '</a>' : '<b>' + esc(x.sym) + '</b>') + '<span class="nm" title="' + esc(x.name) + '">' + esc(x.name) + '</span></td><td>' + num(x.wt, 2) + '</td>' +
+        (x.found ? '<td><b>' + num(x.score, 0) + '</b><span class="ps-bar"><i style="width:' + Math.round(x.score) + '%;background:' + colr(x.score) + '"></i></span></td><td>' + tri(x.d) + tri(x.w) + tri(x.m) + '</td><td>' + num(x.R, 1) + '</td><td>' + num(x.M, 1) + '</td><td>' + pc(x.eh, 1) + '</td><td>' + pc(x.el, 1) + '</td>' : '<td colspan="6" style="color:var(--muted);">–</td>') +
+        '<td class="why l">' + esc(x.why) + '</td><td><span class="ps-act ps-' + (x.act === 'INCREASE' ? 'INC' : x.act === 'NO DATA' ? 'NA' : x.act) + '">' + x.act + '</span></td></tr>';
+    }).join('');
+    $('ps-table').innerHTML = '<thead><tr>' + th + '</tr></thead><tbody>' + body + '</tbody>';
+    $('ps-note').innerHTML = 'Strength score (0–100): COT trend 40 (daily 18, weekly 14, monthly 8) · RS-Ratio 15 · RS-Momentum 15 · vs index swing high 15 · vs index swing low 15. RRG values below 100 and negative "vs index" numbers lose points gradually. <b>INCREASE</b> needs a score ≥ ' + S.cfg.t3 + ' and daily COT up with RS-Ratio and RS-Momentum ≥ 100; <b>HOLD</b> is the middle; <b>WATCH</b> &lt; ' + S.cfg.t2 + '; <b>EXIT</b> &lt; ' + S.cfg.t1 + '. Benchmarks: Nifty 500 for Indian stocks/ETFs, Nasdaq Composite for global ETFs. Weekly and monthly COT use the bar still forming. A suggestion is an aid, not an instruction.' +
+      (miss.length ? '<br>⚠ Data file missing for: ' + miss.join(', ') : '');
+  }
+  // ---------- reading a file
+  function parseCSV(text){
+    var rows = [], row = [], f = '', q = false;
+    for(var i = 0; i < text.length; i++){ var ch = text[i];
+      if(q){ if(ch === '"'){ if(text[i + 1] === '"'){ f += '"'; i++; } else q = false; } else f += ch; }
+      else if(ch === '"') q = true; else if(ch === ',' || ch === ';' || ch === '\t'){ row.push(f); f = ''; }
+      else if(ch === '\n' || ch === '\r'){ if(ch === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; if(row.some(function(v){ return v.trim() !== ''; })) rows.push(row); row = []; }
+      else f += ch; }
+    row.push(f); if(row.some(function(v){ return v.trim() !== ''; })) rows.push(row);
+    return rows;
+  }
+  function fromTable(t){
+    if(!t.length) throw new Error('The file is empty.');
+    var hd = t[0].map(function(h){ return String(h == null ? '' : h).trim().toLowerCase(); }), si = -1, wi = -1;
+    hd.forEach(function(h, i){ if(si < 0 && /^(symbol|ticker|scrip|stock|instrument|security|code|name)/.test(h)) si = i; if(wi < 0 && /(weight|wt|alloc|%|holding)/.test(h)) wi = i; });
+    var start = 1;
+    if(si < 0){ si = 0; if(t[0].length > 1 && isFinite(parseFloat(String(t[0][1]).replace('%', '')))){ start = 0; wi = 1; } }
+    if(wi < 0 && t[0].length > 1){ wi = si === 0 ? 1 : 0; if(!t.slice(1).some(function(r){ return isFinite(parseFloat(String(r[wi]).replace('%', ''))); })) wi = -1; }
+    var out = [];
+    t.slice(start).forEach(function(r){ var s = String(r[si] == null ? '' : r[si]).trim(); if(!s || /^total/i.test(s)) return; var w = wi >= 0 ? parseFloat(String(r[wi]).replace(/[%,\s]/g, '')) : NaN; out.push({sym: s, w: isFinite(w) ? w : null}); });
+    if(!out.length) throw new Error('No holdings found. The file needs a Symbol column and a Weight column.');
+    var known = out.filter(function(x){ return x.w != null; });
+    if(known.length === 0){ out.forEach(function(x){ x.w = 100 / out.length; }); }
+    else { var sum = known.reduce(function(s, x){ return s + x.w; }, 0); if(sum > 0 && sum <= 1.5){ out.forEach(function(x){ if(x.w != null) x.w *= 100; }); } out.forEach(function(x){ if(x.w == null) x.w = 0; }); }
+    return out;
+  }
+  function withXlsx(cb){
+    if(window.XLSX) return cb();
+    var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = cb; s.onerror = function(){ msg('Could not load the Excel reader. Save the sheet as CSV and upload that instead.', true); }; document.head.appendChild(s);
+  }
+  function addPortfolio(rows){
+    var strat = $('ps-strat').value, month = $('ps-month').value, ex = S.portfolios.filter(function(p){ return p.strategy === strat && p.month === month; })[0];
+    var p = {id: ex ? ex.id : 'p' + Date.now(), strategy: strat, month: month, rows: rows, saved: new Date().toISOString()};
+    if(ex) S.portfolios[S.portfolios.indexOf(ex)] = p; else S.portfolios.push(p);
+    selId = p.id; save(); msg('Saved <b>' + esc(strat) + '</b> for <b>' + esc(month) + '</b>: ' + rows.length + ' holdings' + (ex ? ' (replaced the earlier upload for that month)' : '') + '.'); render();
+  }
+  function onFile(f){
+    if(!f) return; $('ps-fname').textContent = f.name;
+    if(!$('ps-month').value){ msg('Pick the month first.', true); return; }
+    var ext = f.name.split('.').pop().toLowerCase(), rd = new FileReader();
+    try{
+      if(ext === 'xlsx' || ext === 'xls'){
+        rd.onload = function(){ withXlsx(function(){ try{ var wb = XLSX.read(rd.result, {type: 'array'}); var t = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: true, defval: ''}); addPortfolio(fromTable(t)); }catch(e){ msg(esc(e.message || e), true); } }); };
+        rd.readAsArrayBuffer(f);
+      } else { rd.onload = function(){ try{ addPortfolio(fromTable(parseCSV(String(rd.result).replace(/^﻿/, '')))); }catch(e){ msg(esc(e.message || e), true); } }; rd.readAsText(f); }
+    }catch(e){ msg(esc(e.message || e), true); }
+    $('ps-file').value = '';
+  }
+  function csvOut(){
+    var B = build(); if(!B) return;
+    var q = function(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var T = function(v){ return v > 0 ? 'Up' : v < 0 ? 'Down' : ''; };
+    var out = [['Symbol', 'Name', 'Weight %', 'Strength', 'COT daily', 'COT weekly', 'COT monthly', 'RS-Ratio', 'RS-Momentum', 'vs index swing high %', 'vs index swing low %', 'Why', 'Action']].concat(B.rows.map(function(x){ return [x.sym, x.name, x.wt, x.score == null ? '' : Math.round(x.score), T(x.d), T(x.w), T(x.m), x.R, x.M, x.eh, x.el, x.why, x.act]; }));
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.map(function(l){ return l.map(q).join(','); }).join('\n')], {type: 'text/csv'})); a.download = 'portfolio_scan_' + B.c.strategy.replace(/\s+/g, '_') + '_' + B.c.month + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  }
+  // ---------- events
+  var d = new Date(); $('ps-month').value = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+  load();
+  document.querySelectorAll('[data-panel="ps"]').forEach(function(b){ b.addEventListener('click', function(){ if(!started) loadData(); }); });
+  $('ps-file').addEventListener('change', function(){ onFile(this.files[0]); });
+  $('ps-sel').addEventListener('change', function(){ selId = this.value; render(); });
+  $('ps-del').addEventListener('click', function(){ var c = cur(); if(!c) return; if(!window.confirm('Delete ' + lbl(c) + '?')) return; S.portfolios = S.portfolios.filter(function(p){ return p.id !== c.id; }); selId = ''; save(); render(); });
+  [['ps-sh', 'sh'], ['ps-sl', 'sl'], ['ps-dh', 'dh'], ['ps-dl', 'dl'], ['ps-t1', 't1'], ['ps-t2', 't2'], ['ps-t3', 't3']].forEach(function(p){ $(p[0]).addEventListener('change', function(){ S.cfg[p[1]] = (p[1] === 'sh' || p[1] === 'sl' || p[1] === 'dh' || p[1] === 'dl') ? this.value : +this.value; save(); render(); }); });
+  $('ps-table').addEventListener('click', function(e){ var th = e.target.closest('th'); if(!th || !th.dataset.k) return; var k = th.dataset.k; sortD = (sortK === k) ? -sortD : (k === 'sym' || k === 'act' ? 1 : -1); sortK = k; render(); });
+  $('ps-csv').addEventListener('click', csvOut);
+  $('ps-bak').addEventListener('click', function(){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: 'application/json'})); a.download = 'portfolio_scanner_backup.json'; document.body.appendChild(a); a.click(); a.remove(); });
+  $('ps-rest').addEventListener('change', function(){ var f = this.files[0]; if(!f) return; var rd = new FileReader(); rd.onload = function(){ try{ var j = JSON.parse(rd.result); if(!j.portfolios) throw 0; j.portfolios.forEach(function(p){ var i = S.portfolios.findIndex(function(x){ return x.id === p.id; }); if(i >= 0) S.portfolios[i] = p; else S.portfolios.push(p); }); S.cfg = Object.assign(S.cfg, j.cfg || {}); save(); msg('Backup restored: ' + j.portfolios.length + ' portfolios.'); render(); }catch(e){ msg('That is not a valid backup file.', true); } }; rd.readAsText(f); this.value = ''; });
+  fillSel(); fillPort();
+})();
 </script>
+
+
