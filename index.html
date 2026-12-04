@@ -5923,13 +5923,26 @@ html[data-locked="1"]{overflow:hidden;}
   }
   function fromTable(t){
     if(!t.length) throw new Error('The file is empty.');
-    var hd = t[0].map(function(h){ return String(h == null ? '' : h).trim().toLowerCase(); }), si = -1, wi = -1;
-    hd.forEach(function(h, i){ if(si < 0 && /^(symbol|ticker|scrip|stock|instrument|security|code|name)/.test(h)) si = i; if(wi < 0 && /(weight|wt|alloc|%|holding)/.test(h)) wi = i; });
-    var start = 1;
-    if(si < 0){ si = 0; if(t[0].length > 1 && isFinite(parseFloat(String(t[0][1]).replace('%', '')))){ start = 0; wi = 1; } }
-    if(wi < 0 && t[0].length > 1){ wi = si === 0 ? 1 : 0; if(!t.slice(1).some(function(r){ return isFinite(parseFloat(String(r[wi]).replace('%', ''))); })) wi = -1; }
+    var norm = function(r){ return r.map(function(h){ return String(h == null ? '' : h).trim().toLowerCase(); }); };
+    var SYM1 = /(symbol|ticker|scrip|code|isin)/, SYM2 = /(etf|stock|instrument|security|scheme|fund|company|holding|name)/, WT1 = /(weight|wtg|wt\b|alloc)/, WT2 = /%/;
+    var si = -1, wi = -1, start = 1, hr = -1;
+    for(var r = 0; r < Math.min(t.length, 25) && hr < 0; r++){        // the header row may sit below title lines
+      var hd = norm(t[r]), s = -1, w = -1;
+      hd.forEach(function(h, i){ if(s < 0 && SYM1.test(h) && !/isin/.test(h)) s = i; });
+      if(s < 0) hd.forEach(function(h, i){ if(s < 0 && SYM2.test(h) && !/(value|invest|p&l|pnl|nav|price|qty|quantity|cost)/.test(h)) s = i; });
+      hd.forEach(function(h, i){ if(w < 0 && WT1.test(h)) w = i; });
+      if(w < 0) hd.forEach(function(h, i){ if(w < 0 && WT2.test(h) && !/(p&l|pnl|return|gain|chg|change)/.test(h)) w = i; });
+      if(s >= 0 && w >= 0 && s !== w){ hr = r; si = s; wi = w; }
+    }
+    if(hr >= 0){ start = hr + 1; }
+    else {
+      var hd0 = norm(t[0]); hd0.forEach(function(h, i){ if(si < 0 && (SYM1.test(h) || SYM2.test(h))) si = i; if(wi < 0 && (WT1.test(h) || WT2.test(h))) wi = i; });
+      start = 1;
+      if(si < 0){ si = 0; if(t[0].length > 1 && isFinite(parseFloat(String(t[0][1]).replace('%', '')))){ start = 0; wi = 1; } }
+      if(wi < 0 && t[0].length > 1){ wi = si === 0 ? 1 : 0; if(!t.slice(1).some(function(r){ return isFinite(parseFloat(String(r[wi]).replace('%', ''))); })) wi = -1; }
+    }
     var out = [];
-    t.slice(start).forEach(function(r){ var s = String(r[si] == null ? '' : r[si]).trim(); if(!s || /^total/i.test(s)) return; var w = wi >= 0 ? parseFloat(String(r[wi]).replace(/[%,\s]/g, '')) : NaN; out.push({sym: s, w: isFinite(w) ? w : null}); });
+    t.slice(start).forEach(function(r){ var s = String(r[si] == null ? '' : r[si]).trim(); if(!s || /^total/i.test(s) || /^[#\d.]+$/.test(s) || /^(current value|note|source)/i.test(s)) return; var w = wi >= 0 ? parseFloat(String(r[wi]).replace(/[%,\s]/g, '')) : NaN; out.push({sym: s, w: isFinite(w) ? w : null}); });
     if(!out.length) throw new Error('No holdings found. The file needs a Symbol column and a Weight column.');
     var known = out.filter(function(x){ return x.w != null; });
     if(known.length === 0){ out.forEach(function(x){ x.w = 100 / out.length; }); }
