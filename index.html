@@ -1276,7 +1276,6 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 <section class="panel" id="panel-ps">
   <div class="card" id="ps-card">
     <h4>Portfolio scanner<span class="asof" id="ps-asof"></span></h4>
-    <div class="gl-note" style="margin-top:0;">Upload each strategy's portfolio (CSV or Excel with <b>Symbol</b> and <b>Weight</b> columns). Every holding is scored 0–100 on the BUY-watchlist strategy — multi-timeframe COT trend, RRG RS-Ratio &amp; RS-Momentum, and gain versus the index since its swing high and swing low — and gets an <b>INCREASE / HOLD / WATCH / EXIT</b> suggestion. Upload a new file every month; older uploads stay saved.</div>
 
     <div class="ps-box">
       <b>1. Add a portfolio</b>
@@ -5907,8 +5906,7 @@ html[data-locked="1"]{overflow:hidden;}
         '<td class="why l">' + esc(x.why) + '</td><td><span class="ps-act ps-' + (x.act === 'INCREASE' ? 'INC' : x.act === 'NO DATA' ? 'NA' : x.act) + '">' + x.act + '</span></td></tr>';
     }).join('');
     $('ps-table').innerHTML = '<thead><tr>' + th + '</tr></thead><tbody>' + body + '</tbody>';
-    $('ps-note').innerHTML = 'Strength score (0–100). Technical 80: COT trend 32 (daily 14, weekly 11, monthly 7) · RS-Ratio 12 · RS-Momentum 12 · vs index swing high 12 · vs index swing low 12. Indian stocks add Growth &amp; Valuation 20: forward EPS growth for the next year (10 points when ≥ ' + S.cfg.gmin + '%, less below it) and valuation from the Growth &amp; Valuation fair value (Undervalued 10, Fairly valued 6, Overvalued 0; fair = within ±' + S.cfg.band + '% of fair value). ETFs and stocks without estimates are scored on the technical part alone, scaled to 100. RRG values below 100 and negative "vs index" numbers lose points gradually. <b>INCREASE</b> needs a score ≥ ' + S.cfg.t3 + ', daily COT up, RS-Ratio and RS-Momentum ≥ 100, and (for stocks with estimates) forward EPS growth ≥ ' + S.cfg.gmin + '% and not overvalued; <b>HOLD</b> is the middle; <b>WATCH</b> &lt; ' + S.cfg.t2 + '; <b>EXIT</b> &lt; ' + S.cfg.t1 + '. Benchmarks: Nifty 500 for Indian stocks/ETFs, Nasdaq Composite for global ETFs. Weekly and monthly COT use the bar still forming. A suggestion is an aid, not an instruction.' +
-      (miss.length ? '<br>⚠ Data file missing for: ' + miss.join(', ') : '');
+    $('ps-note').innerHTML = miss.length ? '⚠ Data file missing for: ' + miss.join(', ') : '';
   }
   // ---------- reading a file
   function parseCSV(text){
