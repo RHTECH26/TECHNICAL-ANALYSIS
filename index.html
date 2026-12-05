@@ -1107,7 +1107,8 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 <section class="panel" id="panel-growth">
   <div class="gv-subnav" role="tablist" aria-label="Growth and valuation views">
     <button type="button" class="echip" role="tab" aria-pressed="true" data-gsub="stocks">Stocks</button>
-    <button type="button" class="echip" role="tab" aria-pressed="false" data-gsub="etf">ETFs</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-gsub="etf">Indian ETFs</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-gsub="getf">US ETFs</button>
   </div>
   <div class="gv-subpanel active" id="gv-sub-stocks">
   <div class="card">
@@ -1182,6 +1183,33 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     <div class="gv-more" id="etf-more"></div>
     <div id="etf-detail"></div>
     <div id="etf-skip"></div>
+  </div>
+  </div>
+  <div class="gv-subpanel" id="gv-sub-getf">
+  <div class="card">
+    <h4>Growth &amp; Valuation of US ETFs — built from the stocks inside each ETF<span class="asof" id="ue-asof"></span></h4>
+    <div class="tm-datarow"><span class="tm-dot" id="ue-dot"></span><span id="ue-status">Loading…</span></div>
+    <div class="gv-filters">
+      <label>Category<select id="ue-cat"><option value="">All categories</option></select></label>
+      <label>Min coverage<select id="ue-cov"><option value="">Any</option><option value="25">25% of the ETF</option><option value="40">40% of the ETF</option><option value="60">60% of the ETF</option></select></label>
+      <label>EPS growth next year ≥ %<input id="ue-eg" type="number" step="any" placeholder="e.g. 15"></label>
+      <label>FV vs CMP ≥ %<input id="ue-fvd" type="number" step="any" placeholder="e.g. 0"></label>
+      <label>Fair-value band ± %<input id="ue-band" type="number" step="any" value="10"></label>
+      <label>Valuation<select id="ue-val"><option value="">All</option><option>Undervalued</option><option>Fairly valued</option><option>Overvalued</option></select></label>
+    </div>
+    <div class="my-actions" style="margin:10px 0;">
+      <input type="text" id="ue-q" class="gtm-search-input" placeholder="Search by ETF or name…" style="flex:1; min-width:200px; max-width:340px; margin-bottom:0;">
+      <button type="button" class="echip" id="ue-reset">Reset</button>
+      <span class="note gv-count" id="ue-count"></span>
+    </div>
+    <div class="gv-scroll">
+      <table>
+        <thead id="ue-head"></thead>
+        <tbody id="ue-body"></tbody>
+      </table>
+    </div>
+    <div class="gv-more" id="ue-more"></div>
+    <div id="ue-detail"></div>
   </div>
   </div>
 </section>
@@ -5989,6 +6017,96 @@ html[data-locked="1"]{overflow:hidden;}
   $('ps-bak').addEventListener('click', function(){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: 'application/json'})); a.download = 'portfolio_scanner_backup.json'; document.body.appendChild(a); a.click(); a.remove(); });
   $('ps-rest').addEventListener('change', function(){ var f = this.files[0]; if(!f) return; var rd = new FileReader(); rd.onload = function(){ try{ var j = JSON.parse(rd.result); if(!j.portfolios) throw 0; j.portfolios.forEach(function(p){ var i = S.portfolios.findIndex(function(x){ return x.id === p.id; }); if(i >= 0) S.portfolios[i] = p; else S.portfolios.push(p); }); S.cfg = Object.assign(S.cfg, j.cfg || {}); save(); msg('Backup restored: ' + j.portfolios.length + ' portfolios.'); render(); }catch(e){ msg('That is not a valid backup file.', true); } }; rd.readAsText(f); this.value = ''; });
   fillSel(); fillPort();
+})();
+</script>
+
+<script>
+(function(){
+  var $ = function(i){ return document.getElementById(i); };
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function num(v, d){ return (v == null || !isFinite(v)) ? '—' : Number(v).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+  function sg(v, d){ return (v == null || !isFinite(v)) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+  function cls(v){ return v == null ? '' : v > 0 ? 'up' : v < 0 ? 'down' : ''; }
+  var J = null, ROWS = [], VIEW = [], sortK = 'fvd', asc = false, shown = 200, SEL = null, started = false;
+  var COLS = [
+    {k:'t', l:'ETF', g:'ETF', t:'etf'}, {k:'cat', l:'Category', g:'ETF', t:'txt'},
+    {k:'nh', l:'Stocks', g:'Basket', t:'n0'}, {k:'cov', l:'Coverage', g:'Basket', t:'cov'},
+    {k:'cmp', l:'CMP $', g:'Price', t:'n2'},
+    {k:'pe', l:'PE (TTM)', g:'PE', t:'n1'}, {k:'pef', l:'PE next yr', g:'PE', t:'n1'},
+    {k:'eg', l:'EPS growth next 1Y %', g:'Earnings', t:'p'},
+    {k:'fvd', l:'FV vs CMP', g:'Fair value', t:'p', tint:1}, {k:'t1d', l:'TGT (next-yr EPS) vs CMP', g:'Target', t:'p', tint:1},
+    {k:'val', l:'Valuation', g:'Verdict', t:'val'}
+  ];
+  function band(){ var v = parseFloat($('ue-band').value); return isFinite(v) ? Math.abs(v) : 10; }
+  function verdict(r){ if(r.fvd == null) return null; var b = band(); return r.fvd > b ? 'Undervalued' : r.fvd < -b ? 'Overvalued' : 'Fairly valued'; }
+  function val(r, k){ return k === 'val' ? verdict(r) : r[k]; }
+  function headerHtml(){
+    var g = '', h = '', i = 0, j;
+    while(i < COLS.length){ j = i; while(j < COLS.length && COLS[j].g === COLS[i].g) j++; g += '<th colspan="' + (j - i) + '" class="' + (i === 0 ? 'gv-stick' : '') + '">' + esc(COLS[i].g) + '</th>'; i = j; }
+    COLS.forEach(function(c){ var ar = sortK === c.k ? ' ' + (asc ? '▲' : '▼') : '', left = (c.t === 'etf' || c.t === 'txt' || c.t === 'val'); h += '<th class="' + (left ? '' : 'num ') + (c.t === 'etf' ? 'gv-stick ' : '') + '" data-k="' + c.k + '">' + esc(c.l) + ar + '</th>'; });
+    $('ue-head').innerHTML = '<tr class="g">' + g + '</tr><tr class="h">' + h + '</tr>';
+  }
+  function pill(v){ return v ? '<span class="ps-v ps-v' + v.charAt(0) + '">' + v + '</span>' : '—'; }
+  function cell(c, r){
+    var v = val(r, c.k);
+    if(c.t === 'etf') return '<td class="name gv-stick"><a href="https://www.tradingview.com/symbols/' + encodeURIComponent(r.t) + '/" target="_blank" rel="noopener">' + esc(r.t) + '</a><span class="gv-nm" title="' + esc(r.n) + '">' + esc(r.n) + '</span></td>';
+    if(c.t === 'txt') return '<td>' + esc(v) + '</td>';
+    if(c.t === 'val') return '<td>' + pill(v) + '</td>';
+    if(c.t === 'cov') return '<td class="num mono ' + (v != null && v < 40 ? 'down' : '') + '" title="Share of the ETF held in stocks that have an EPS estimate (Yahoo lists the top holdings only)">' + (v == null ? '—' : num(v, 0) + '%') + '</td>';
+    if(c.t === 'p') return '<td class="num mono ' + cls(v) + (c.tint ? ' gv-tint' : '') + '">' + (v == null ? '—' : sg(v, 1) + '%') + '</td>';
+    return '<td class="num mono">' + num(v, c.t === 'n0' ? 0 : c.t === 'n1' ? 1 : 2) + '</td>';
+  }
+  function filtered(){
+    var q = $('ue-q').value.trim().toLowerCase(), cat = $('ue-cat').value, cv = $('ue-cov').value, eg = $('ue-eg').value, fv = $('ue-fvd').value, vl = $('ue-val').value;
+    return ROWS.filter(function(r){
+      if(q && r.t.toLowerCase().indexOf(q) < 0 && r.n.toLowerCase().indexOf(q) < 0) return false;
+      if(cat && r.cat !== cat) return false;
+      if(cv !== '' && !(r.cov != null && r.cov >= +cv)) return false;
+      if(eg.trim() !== '' && !(r.eg != null && r.eg >= +eg)) return false;
+      if(fv.trim() !== '' && !(r.fvd != null && r.fvd >= +fv)) return false;
+      if(vl && verdict(r) !== vl) return false;
+      return true;
+    });
+  }
+  function sortView(){
+    var text = (sortK === 't' || sortK === 'cat' || sortK === 'val');
+    VIEW.sort(function(a, b){ var x = val(a, sortK), y = val(b, sortK); if(x == null) return 1; if(y == null) return -1; var c = text ? String(x).localeCompare(String(y)) : x - y; return asc ? c : -c; });
+  }
+  function render(){
+    $('ue-body').innerHTML = VIEW.slice(0, shown).map(function(r){ return '<tr data-t="' + esc(r.t) + '"' + (SEL === r.t ? ' class="etf-sel"' : '') + '>' + COLS.map(function(c){ return cell(c, r); }).join('') + '</tr>'; }).join('') || '<tr><td colspan="' + COLS.length + '" style="color:var(--muted); padding:18px;">No ETF matches these filters.</td></tr>';
+    $('ue-count').textContent = VIEW.length.toLocaleString('en-US') + ' of ' + ROWS.length.toLocaleString('en-US') + ' ETFs match';
+    $('ue-more').innerHTML = VIEW.length > shown ? '<button type="button" class="echip" id="ue-moreb">Show ' + Math.min(200, VIEW.length - shown) + ' more</button>' : '';
+    var mb = $('ue-moreb'); if(mb) mb.onclick = function(){ shown += 200; render(); };
+    detail();
+  }
+  function apply(){ VIEW = filtered(); sortView(); shown = 200; headerHtml(); render(); }
+  function detail(){
+    var box = $('ue-detail'), r = ROWS.filter(function(x){ return x.t === SEL; })[0];
+    if(!r){ box.innerHTML = '<div class="note" style="margin-top:12px;">Click an ETF to see the stocks behind it, with each stock’s weight, growth and valuation.</div>'; return; }
+    var rows = r.h.map(function(x){
+      var s = J.stocks[x[0]] || {}, v = s.fvd == null ? null : s.fvd > band() ? 'Undervalued' : s.fvd < -band() ? 'Overvalued' : 'Fairly valued';
+      return '<tr><td class="name"><b>' + esc(x[0]) + '</b> <span style="color:var(--muted); font-size:11px;">' + esc(s.n || '') + '</span></td><td class="num mono">' + num(x[1], 2) + '%</td><td class="num mono">' + num(s.p, 2) + '</td><td class="num mono">' + num(s.pe, 1) + '</td><td class="num mono">' + num(s.ipe, 1) + '</td><td class="num mono ' + cls(s.eg) + '">' + (s.eg == null ? '—' : sg(s.eg, 1) + '%') + '</td><td class="num mono ' + cls(s.fvd) + '">' + (s.fvd == null ? '—' : sg(s.fvd, 1) + '%') + '</td><td class="num mono ' + cls(s.t1d) + '">' + (s.t1d == null ? '—' : sg(s.t1d, 1) + '%') + '</td><td>' + pill(v) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="etf-dethead"><b>' + esc(r.t) + '</b> · ' + esc(r.n) + ' · ' + r.h.length + ' top holdings used (' + num(r.cov, 0) + '% of the fund has an EPS estimate); the ETF figures weight these stocks by their share of the fund</div>' +
+      '<div class="gv-scroll" style="max-height:420px; margin-top:8px;"><table><thead><tr class="h"><th class="gv-stick" style="top:0;">Stock</th><th class="num" style="top:0;">Weight in ETF</th><th class="num" style="top:0;">Price $</th><th class="num" style="top:0;">PE (TTM)</th><th class="num" style="top:0;">Industry PE</th><th class="num" style="top:0;">EPS growth next 1Y</th><th class="num" style="top:0;">FV vs CMP</th><th class="num" style="top:0;">TGT vs CMP</th><th style="top:0;">Valuation</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function load(){
+    $('ue-status').textContent = 'Loading…';
+    fetch('data/us_etf_valuation.json?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){
+      J = j; ROWS = j.etfs || []; var cats = {}; ROWS.forEach(function(r){ cats[r.cat] = 1; });
+      $('ue-cat').innerHTML = '<option value="">All categories</option>' + Object.keys(cats).sort().map(function(c){ return '<option>' + esc(c) + '</option>'; }).join('');
+      $('ue-asof').textContent = j.updated ? 'updated ' + j.updated : '';
+      $('ue-status').textContent = j.built + ' of ' + j.universe + ' US ETFs built from their top holdings (the rest are filled in over the next daily runs) · prices in US$';
+      $('ue-dot').className = 'tm-dot live'; apply();
+    }).catch(function(){ $('ue-dot').className = 'tm-dot'; $('ue-status').innerHTML = 'data/us_etf_valuation.json not found yet. In GitHub open <b>Actions</b>, choose <b>Update US ETF Growth and Valuation</b> and press <b>Run workflow</b>.'; });
+  }
+  document.querySelectorAll('[data-gsub="getf"]').forEach(function(b){ b.addEventListener('click', function(){ if(!started){ started = true; load(); } }); });
+  ['ue-cat', 'ue-cov', 'ue-val'].forEach(function(id){ $(id).addEventListener('change', apply); });
+  ['ue-q', 'ue-eg', 'ue-fvd', 'ue-band'].forEach(function(id){ $(id).addEventListener('input', apply); });
+  $('ue-reset').addEventListener('click', function(){ ['ue-q', 'ue-eg', 'ue-fvd'].forEach(function(id){ $(id).value = ''; }); $('ue-cat').value = ''; $('ue-cov').value = ''; $('ue-val').value = ''; $('ue-band').value = 10; apply(); });
+  $('ue-head').addEventListener('click', function(ev){ var th = ev.target.closest('tr.h th'); if(!th) return; var k = th.dataset.k, c = COLS.filter(function(x){ return x.k === k; })[0]; if(!c) return; asc = (sortK === k) ? !asc : (c.t === 'etf' || c.t === 'txt' || c.t === 'val'); sortK = k; headerHtml(); sortView(); render(); });
+  $('ue-body').addEventListener('click', function(ev){ if(ev.target.closest('a')) return; var tr = ev.target.closest('tr[data-t]'); if(!tr) return; SEL = (SEL === tr.dataset.t) ? null : tr.dataset.t; render(); });
+  headerHtml();
 })();
 </script>
 
