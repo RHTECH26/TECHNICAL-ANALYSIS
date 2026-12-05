@@ -10,7 +10,7 @@ Growth & Valuation of US-listed ETFs, built from the stocks inside each ETF (sam
 Writes data/us_etf_valuation.json (read by Growth & Valuation -> US ETFs) and data/us_etf_cache.json (so each run only fetches what is old).
 Env: USV_MIN_VOL (avg volume, default 10000), USV_MAX_NEW (max Yahoo lookups per run, default 2500), USV_HOLD_DAYS (30), USV_EPS_DAYS (6)
 """
-import csv, json, math, os, statistics, sys, time
+import json, math, os, statistics, sys, time
 from datetime import datetime, timezone
 
 import numpy as np
@@ -21,7 +21,6 @@ try:
 except ImportError:
     yf = None
 
-LIST = os.environ.get("USV_LIST", "lists/global_etf_list.csv")
 OUT = os.environ.get("USV_OUT", "data/us_etf_valuation.json")
 CACHE = os.environ.get("USV_CACHE", "data/us_etf_cache.json")
 MIN_VOL = float(os.environ.get("USV_MIN_VOL", 10000))
@@ -81,15 +80,20 @@ def guarded(fn, state):
 
 
 def load_etfs():
-    rows = list(csv.DictReader(open(LIST, encoding="utf-8-sig")))
+    """US-listed ETFs from the GLOBAL_ETFS list inside index.html (the same list the other scans use)."""
+    import re
+    text = open(os.environ.get("USV_PAGE", "index.html"), encoding="utf-8").read()
+    m = re.search(r"var\s+GLOBAL_ETFS\s*=\s*(\[.*?\]);\s*\n", text, re.S)
+    if not m:
+        raise SystemExit("could not find GLOBAL_ETFS inside index.html")
     out = []
-    for r in rows:
-        t = r["Ticker"].strip()
-        if "." in t or not t or (r.get("Category") or "") in SKIP_CATS:
+    for r in json.loads(m.group(1)):
+        t = str(r.get("t", "")).strip()
+        if "." in t or not t or (r.get("cat") or "") in SKIP_CATS:
             continue
-        vol = num(r.get("Avg volume")) or 0
+        vol = num(r.get("vol")) or 0
         if vol >= MIN_VOL:
-            out.append(dict(t=t, n=r["Name"].strip(), cat=r.get("Category") or "", vol=vol))
+            out.append(dict(t=t, n=str(r.get("n", t)).strip(), cat=r.get("cat") or "", vol=vol))
     out.sort(key=lambda x: -x["vol"])
     return out
 
