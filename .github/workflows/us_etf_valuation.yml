@@ -1,0 +1,44 @@
+name: Update US ETF Growth and Valuation
+
+on:
+  schedule:
+    - cron: "30 3 * * 2-6"       # 9:00 AM IST, Tue-Sat (after the US close)
+  workflow_dispatch:             # run it manually from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: us_etf_valuation.yml
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install yfinance pandas numpy
+      - run: python scan_us_etf_valuation.py
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "actions@github.com"
+          mkdir -p /tmp/keep
+          cp -f data/us_etf_valuation.json data/us_etf_cache.json /tmp/keep/ || exit 0
+          git add data/us_etf_valuation.json data/us_etf_cache.json
+          git diff --staged --quiet || git commit -q -m "Update US ETF growth and valuation"
+          for attempt in 1 2 3 4 5; do
+            git push && break
+            echo "Push attempt $attempt failed - taking the latest main and re-applying the new data..."
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            cp -f /tmp/keep/*.json data/
+            git add data/us_etf_valuation.json data/us_etf_cache.json
+            git diff --staged --quiet || git commit -q -m "Update US ETF growth and valuation"
+            sleep 5
+          done
