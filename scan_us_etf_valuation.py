@@ -98,7 +98,37 @@ def load_etfs():
     return out
 
 
-def get_holdings(t):
+ISSUER_LOG = {}
+
+
+def _known_issuer(name):
+    try:
+        import us_issuer_holdings as UI
+        return UI.issuer_of(name)[0] is not None
+    except Exception:
+        return False
+
+
+def get_holdings(t, name=""):
+    """-> (holdings, source). The fund company's full list when we can read it, otherwise Yahoo's top-10."""
+    try:
+        import us_issuer_holdings as UI
+        label, fn = UI.issuer_of(name)
+    except Exception:
+        label, fn = None, None
+    if fn:
+        try:
+            h = fn(t, name)
+            ISSUER_LOG.setdefault(label, [0, 0])[0] += 1
+            return h, label
+        except Exception as e:
+            ISSUER_LOG.setdefault(label, [0, 0])[1] += 1
+            if ISSUER_LOG[label][1] <= 3:
+                print(f"   {label} holdings for {t} not read ({type(e).__name__}: {str(e)[:80]}) - using Yahoo's top 10", flush=True)
+    return get_holdings_yahoo(t), "Yahoo top 10"
+
+
+def get_holdings_yahoo(t):
     fd = yf.Ticker(t).funds_data
     df = fd.top_holdings
     res = []
@@ -211,7 +241,7 @@ def build(cache, etfs, px_etf):
         d = lambda a, b: a / b if b > 0 else None
         egA = (E1 / E0 - 1) * 100 if E0 > 0 else None
         fvR, t1R = d(Sfv, Wfv), d(St, Wt)
-        out_etfs.append(dict(t=e["t"], n=e["n"], cat=e["cat"], cmp=px_etf.get(e["t"]), nh=len(items), cov=round(cov, 1),
+        out_etfs.append(dict(t=e["t"], n=e["n"], cat=e["cat"], cmp=px_etf.get(e["t"]), nh=len(items), cov=round(cov, 1), src=h.get("src") or "Yahoo top 10",
                              eg=None if egA is None else round(egA, 2), pe=None if not Epe else round(d(Wpe, Epe), 2), pef=None if not Epf else round(d(Wpf, Epf), 2),
                              fvd=None if fvR is None else round((fvR - 1) * 100, 2), t1d=None if t1R is None else round((t1R - 1) * 100, 2),
                              h=[[sym, round(w, 2)] for sym, w, _ in items]))
@@ -250,14 +280,14 @@ def main():
     try:
         for e in etfs:                                       # 1. holdings (liquid ETFs first)
             c = cache["holdings"].get(e["t"])
-            if c and age_days(c.get("d")) < HOLD_DAYS:
-                continue
+            if c and c.get("src") and age_days(c.get("d")) < (7 if c["src"] == "Yahoo top 10" and _known_issuer(e["n"]) else HOLD_DAYS):
+                continue                                     # (an older entry without a source, or a fund-company fallback, is fetched again)
             if new >= MAX_NEW:
                 break
-            r = guarded(lambda: get_holdings(e["t"]), state)
+            r = guarded(lambda: get_holdings(e["t"], e["n"]), state)
             new += 1
             if r is not None:
-                cache["holdings"][e["t"]] = dict(d=today(), h=r)
+                cache["holdings"][e["t"]] = dict(d=today(), h=r[0], src=r[1])
             time.sleep(PAUSE)
         weight = {}                                          # 2. the stocks those ETFs hold, biggest weights first
         for e in etfs:
@@ -277,6 +307,8 @@ def main():
             time.sleep(PAUSE)
     except RateStop:
         print("Yahoo keeps refusing requests - stopping early and saving what was fetched", flush=True)
+    for k, (ok, bad) in ISSUER_LOG.items():
+        print(f"Full holdings from {k}: {ok} read, {bad} failed", flush=True)
     print(f"Yahoo lookups this run: {new} | holdings cached: {len(cache['holdings'])} | stocks cached: {len(cache['stocks'])}", flush=True)
     # 3. today's prices of the stocks and the ETFs (cheap batch download)
     syms = list(cache["stocks"])

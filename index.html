@@ -6030,7 +6030,7 @@ html[data-locked="1"]{overflow:hidden;}
   var J = null, ROWS = [], VIEW = [], sortK = 'fvd', asc = false, shown = 200, SEL = null, started = false;
   var COLS = [
     {k:'t', l:'ETF', g:'ETF', t:'etf'}, {k:'cat', l:'Category', g:'ETF', t:'txt'},
-    {k:'nh', l:'Stocks', g:'Basket', t:'n0'}, {k:'cov', l:'Coverage', g:'Basket', t:'cov'},
+    {k:'nh', l:'Stocks', g:'Basket', t:'n0'}, {k:'src', l:'Holdings from', g:'Basket', t:'txt'}, {k:'cov', l:'Coverage', g:'Basket', t:'cov'},
     {k:'cmp', l:'CMP $', g:'Price', t:'n2'},
     {k:'pe', l:'PE (TTM)', g:'PE', t:'n1'}, {k:'pef', l:'PE next yr', g:'PE', t:'n1'},
     {k:'eg', l:'EPS growth next 1Y %', g:'Earnings', t:'p'},
@@ -6050,7 +6050,7 @@ html[data-locked="1"]{overflow:hidden;}
   function cell(c, r){
     var v = val(r, c.k);
     if(c.t === 'etf') return '<td class="name gv-stick"><a href="https://www.tradingview.com/symbols/' + encodeURIComponent(r.t) + '/" target="_blank" rel="noopener">' + esc(r.t) + '</a><span class="gv-nm" title="' + esc(r.n) + '">' + esc(r.n) + '</span></td>';
-    if(c.t === 'txt') return '<td>' + esc(v) + '</td>';
+    if(c.t === 'txt') return '<td' + (c.k === 'src' && v === 'Yahoo top 10' ? ' style="color:var(--muted);"' : '') + '>' + esc(v) + '</td>';
     if(c.t === 'val') return '<td>' + pill(v) + '</td>';
     if(c.t === 'cov') return '<td class="num mono ' + (v != null && v < 40 ? 'down' : '') + '" title="Share of the ETF held in stocks that have an EPS estimate (Yahoo lists the top holdings only)">' + (v == null ? '—' : num(v, 0) + '%') + '</td>';
     if(c.t === 'p') return '<td class="num mono ' + cls(v) + (c.tint ? ' gv-tint' : '') + '">' + (v == null ? '—' : sg(v, 1) + '%') + '</td>';
@@ -6069,7 +6069,7 @@ html[data-locked="1"]{overflow:hidden;}
     });
   }
   function sortView(){
-    var text = (sortK === 't' || sortK === 'cat' || sortK === 'val');
+    var text = (sortK === 't' || sortK === 'cat' || sortK === 'val' || sortK === 'src');
     VIEW.sort(function(a, b){ var x = val(a, sortK), y = val(b, sortK); if(x == null) return 1; if(y == null) return -1; var c = text ? String(x).localeCompare(String(y)) : x - y; return asc ? c : -c; });
   }
   function render(){
@@ -6087,7 +6087,7 @@ html[data-locked="1"]{overflow:hidden;}
       var s = J.stocks[x[0]] || {}, v = s.fvd == null ? null : s.fvd > band() ? 'Undervalued' : s.fvd < -band() ? 'Overvalued' : 'Fairly valued';
       return '<tr><td class="name"><b>' + esc(x[0]) + '</b> <span style="color:var(--muted); font-size:11px;">' + esc(s.n || '') + '</span></td><td class="num mono">' + num(x[1], 2) + '%</td><td class="num mono">' + num(s.p, 2) + '</td><td class="num mono">' + num(s.pe, 1) + '</td><td class="num mono">' + num(s.ipe, 1) + '</td><td class="num mono ' + cls(s.eg) + '">' + (s.eg == null ? '—' : sg(s.eg, 1) + '%') + '</td><td class="num mono ' + cls(s.fvd) + '">' + (s.fvd == null ? '—' : sg(s.fvd, 1) + '%') + '</td><td class="num mono ' + cls(s.t1d) + '">' + (s.t1d == null ? '—' : sg(s.t1d, 1) + '%') + '</td><td>' + pill(v) + '</td></tr>';
     }).join('');
-    box.innerHTML = '<div class="etf-dethead"><b>' + esc(r.t) + '</b> · ' + esc(r.n) + ' · ' + r.h.length + ' top holdings used (' + num(r.cov, 0) + '% of the fund has an EPS estimate); the ETF figures weight these stocks by their share of the fund</div>' +
+    box.innerHTML = '<div class="etf-dethead"><b>' + esc(r.t) + '</b> · ' + esc(r.n) + ' · ' + r.h.length + ' holdings used (' + esc(r.src || 'Yahoo top 10') + '; ' + num(r.cov, 0) + '% of the fund has an EPS estimate); the ETF figures weight these stocks by their share of the fund</div>' +
       '<div class="gv-scroll" style="max-height:420px; margin-top:8px;"><table><thead><tr class="h"><th class="gv-stick" style="top:0;">Stock</th><th class="num" style="top:0;">Weight in ETF</th><th class="num" style="top:0;">Price $</th><th class="num" style="top:0;">PE (TTM)</th><th class="num" style="top:0;">Industry PE</th><th class="num" style="top:0;">EPS growth next 1Y</th><th class="num" style="top:0;">FV vs CMP</th><th class="num" style="top:0;">TGT vs CMP</th><th style="top:0;">Valuation</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
   function load(){
@@ -6096,7 +6096,7 @@ html[data-locked="1"]{overflow:hidden;}
       J = j; ROWS = j.etfs || []; var cats = {}; ROWS.forEach(function(r){ cats[r.cat] = 1; });
       $('ue-cat').innerHTML = '<option value="">All categories</option>' + Object.keys(cats).sort().map(function(c){ return '<option>' + esc(c) + '</option>'; }).join('');
       $('ue-asof').textContent = j.updated ? 'updated ' + j.updated : '';
-      $('ue-status').textContent = j.built + ' of ' + j.universe + ' US ETFs built from their top holdings (the rest are filled in over the next daily runs) · prices in US$';
+      $('ue-status').textContent = j.built + ' of ' + j.universe + ' US ETFs built from their holdings (the rest are filled in over the next daily runs) · prices in US$';
       $('ue-dot').className = 'tm-dot live'; apply();
     }).catch(function(){ $('ue-dot').className = 'tm-dot'; $('ue-status').innerHTML = 'data/us_etf_valuation.json not found yet. In GitHub open <b>Actions</b>, choose <b>Update US ETF Growth and Valuation</b> and press <b>Run workflow</b>.'; });
   }
