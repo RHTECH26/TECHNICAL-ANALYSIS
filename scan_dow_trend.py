@@ -62,7 +62,7 @@ def find_universe():
     best, best_n, seen = None, 0, []
     for pattern in ("**/*.csv", "**/*.xlsx", "**/*.xls"):
         for f in glob.glob(pattern, recursive=True):
-            if f.startswith((".git", "data/dow_trend")) or "node_modules" in f:
+            if f.startswith((".git", "data/dow_trend", "lists/", "lists\\")) or "node_modules" in f:   # lists/ holds ETF lists, never the stock list
                 continue
             seen.append(f)
             df = _read_table(f)
