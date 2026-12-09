@@ -153,7 +153,27 @@ def parse_symbols(text):
 LOCAL_DIR = "index_lists"      # NSE index CSVs you upload yourself (the file names niftyindices.com gives them, e.g. ind_nifty500list.csv)
 
 
+_COMBINED = None
+
+
+def _combined():
+    """index_lists/all_index_lists.csv: ONE file holding every index list (columns File, Symbol) made by the downloader on your PC."""
+    global _COMBINED
+    if _COMBINED is None:
+        _COMBINED = {}
+        p = os.path.join(LOCAL_DIR, "all_index_lists.csv")
+        if os.path.exists(p):
+            for r in csv.DictReader(io.StringIO(open(p, encoding="utf-8-sig", errors="ignore").read())):
+                f, sym = (r.get("File") or "").strip().lower(), (r.get("Symbol") or "").strip()
+                if f and sym:
+                    _COMBINED.setdefault(f, []).append(sym)
+    return _COMBINED
+
+
 def local_text(fname):
+    c = _combined().get(fname.lower())
+    if c:
+        return "Symbol\n" + "\n".join(c)
     if not os.path.isdir(LOCAL_DIR):
         return None
     want = fname.lower()
