@@ -83,9 +83,10 @@ def build_stocks(frames, names, failed):
 # ---------------------------------------------------------------- NSE index membership (Index and Sector filters)
 URL_BASES = ["https://niftyindices.com/IndexConstituent/",
              "https://www.niftyindices.com/IndexConstituent/",
+             "https://nsearchives.nseindia.com/content/indices/",
              "https://archives.nseindia.com/content/indices/"]
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-      "Accept": "text/csv,*/*"}
+      "Accept": "text/csv,*/*", "Referer": "https://www.niftyindices.com/", "Accept-Language": "en-US,en;q=0.9"}
 
 # id, label shown on the page, kind, candidate file names on niftyindices.com (the first one that downloads is used)
 INDEX_GROUPS = [
@@ -149,20 +150,42 @@ def parse_symbols(text):
     return list(dict.fromkeys(out))
 
 
+LOCAL_DIR = "index_lists"      # NSE index CSVs you upload yourself (the file names niftyindices.com gives them, e.g. ind_nifty500list.csv)
+
+
+def local_text(fname):
+    if not os.path.isdir(LOCAL_DIR):
+        return None
+    want = fname.lower()
+    for f in os.listdir(LOCAL_DIR):
+        if f.lower() == want:
+            return open(os.path.join(LOCAL_DIR, f), encoding="utf-8-sig", errors="ignore").read()
+    return None
+
+
 def fetch_group(group):
     gid, label, kind, files = group
     last_err = "no file name worked"
-    for fname in files:
+    for fname in files:                                   # 1. a file you uploaded to the index_lists folder
+        text = local_text(fname)
+        if text:
+            syms = parse_symbols(text)
+            if len(syms) >= 5:
+                return {"id": gid, "label": label, "kind": kind, "n": len(syms), "symbols": syms, "file": "index_lists/" + fname}, None
+    for fname in files:                                   # 2. the NSE website
         for base in URL_BASES:
-            try:
-                req = urllib.request.Request(base + fname, headers=UA)
-                text = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "ignore")
-                syms = parse_symbols(text)
-                if len(syms) >= 5:
-                    return {"id": gid, "label": label, "kind": kind, "n": len(syms), "symbols": syms, "file": fname}, None
-                last_err = f"{fname}: only {len(syms)} symbols"
-            except Exception as e:
-                last_err = f"{fname}: {type(e).__name__}"
+            for attempt in range(2):
+                try:
+                    req = urllib.request.Request(base + fname, headers=UA)
+                    text = urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "ignore")
+                    syms = parse_symbols(text)
+                    if len(syms) >= 5:
+                        return {"id": gid, "label": label, "kind": kind, "n": len(syms), "symbols": syms, "file": fname}, None
+                    last_err = f"{fname}: only {len(syms)} symbols"
+                    break
+                except Exception as e:
+                    last_err = f"{fname}: {type(e).__name__} {str(e)[:40]}"
+                    time.sleep(2)
     return None, f"{label} ({last_err})"
 
 
@@ -215,11 +238,27 @@ def main():
         json.dump({"updated": stamp, "bench": bench}, f, separators=(",", ":"))
 
     # ---- NSE index / sector membership (small file; a problem here never stops the stock data below)
+    # An index list that cannot be downloaded today keeps its last good copy, and the file is never replaced by an empty one.
     try:
+        try:
+            prev = {g["id"]: g for g in json.load(open(GROUPS_OUT)).get("groups", [])}
+        except Exception:
+            prev = {}
         grp, grp_failed = build_groups()
-        with open(GROUPS_OUT, "w") as f:
-            json.dump({"updated": stamp, "groups": grp, "failed": grp_failed}, f, separators=(",", ":"))
-        print(f"groups: {len(grp)} NSE indices / sectors saved" + (f" | could not read: {'; '.join(grp_failed)}" if grp_failed else ""))
+        have = {g["id"] for g in grp}
+        kept = []
+        for gid, g in prev.items():
+            if gid not in have and g.get("symbols"):
+                grp.append(g); kept.append(g["label"])
+        order = {g[0]: i for i, g in enumerate(INDEX_GROUPS + SECTOR_GROUPS)}
+        grp.sort(key=lambda g: order.get(g["id"], 999))
+        if grp:
+            with open(GROUPS_OUT, "w") as f:
+                json.dump({"updated": stamp, "groups": grp, "failed": grp_failed}, f, separators=(",", ":"))
+        print(f"groups: {len(grp) - len(kept)} NSE indices / sectors downloaded now, {len(kept)} kept from the last good copy, {len(grp)} saved"
+              + (f" | could not read: {'; '.join(grp_failed)}" if grp_failed else ""))
+        if not grp:
+            print("WARNING: no NSE index lists could be downloaded and there is no earlier copy - the Index and Sector boxes stay empty")
     except Exception as e:
         print("groups skipped:", e)
 
