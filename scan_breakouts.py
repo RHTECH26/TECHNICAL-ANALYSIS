@@ -6,6 +6,10 @@ Breakout scanners for the SCANNER tab (Indian stocks, Indian ETFs, Global ETFs).
   bb    Bollinger band breakout                            daily Close > Upper Bollinger band (20, 2)
   vol   volume breakout                                    daily Volume > the highest Volume of the previous 60 bars
   candle candlestick patterns                              single / double / triple candle patterns, bullish and bearish
+  x     EMA crossover: fast EMA (5,10,20,50,100) crossing slow EMA (10,20,50,100,200), golden (up) or death (down)
+  mr    mean reversion: % distance of the close from its 20/50/100/200 SMA or EMA (stretched up = overbought, down = oversold)
+  st    Supertrend (10, 3): bullish / bearish, bars since the last flip, band level
+  rb    range breakout: Close > highest close of the previous 20/50/60/100/200/252 bars (Chartink: Close > 1 day ago Max(60, Close))
 "Fresh" = the FIRST bar of a breakout (the previous bar did not already satisfy the condition). Every signal of the last 10 bars is kept, with how many bars ago it happened.
 Writes data/breakouts_<universe>.json.   Usage: python scan_breakouts.py stocks india_etf     or     python scan_breakouts.py global_etf
 """
@@ -23,6 +27,10 @@ import scan_buy_watchlist as B
 OUT_DIR = os.environ.get("BRK_OUT_DIR", "data")
 LOOKBACK_DAYS = 10            # signals of the last N bars are kept
 CANDLE_DAYS = 5
+RB_PERIODS = (20, 50, 60, 100, 200, 252)
+EMA_PERIODS = (5, 10, 20, 50, 100, 200)
+EMA_PAIRS = [(f, sl) for f in (5, 10, 20, 50, 100) for sl in (10, 20, 50, 100, 200) if f < sl]
+MR_PERIODS = (20, 50, 100, 200)
 STALE_DAYS = 7
 UNIVERSES = B.UNIVERSES
 
@@ -177,6 +185,63 @@ def scan_one(df):
         f = latest_fresh(cond, n)
         if f >= 0:
             out["vol"] = [t - f, int(V[f]), _f(vr[f]), _f(V[f] / pm[f]), _f(chg[f]), int(C[f] > C[f - 1]) if f > 0 else 0, _f((C[t] / C[f] - 1) * 100)]
+    # range breakout (Chartink method): Close > the highest close of the previous N bars
+    rb = {}
+    for N in RB_PERIODS:
+        lv = s.shift(1).rolling(N, min_periods=int(N * 0.8)).max().to_numpy()
+        cond = np.nan_to_num(C > lv, nan=0).astype(bool)
+        f = latest_fresh(cond, n)
+        if f >= 0:
+            rb[str(N)] = rec(f, lv)
+    if rb:
+        out["rb"] = rb
+    # EMA crossover (golden = fast crosses above slow, death = fast crosses below slow) in the last LOOKBACK_DAYS bars
+    ema = {p: s.ewm(span=p, adjust=False).mean().to_numpy().copy() for p in EMA_PERIODS}
+    for p in ema:
+        ema[p][:p] = np.nan                                # the first bars of an EMA are not reliable
+    xs = {}
+    for fa, sl in EMA_PAIRS:
+        if n < sl + 15:
+            continue
+        d = ema[fa] - ema[sl]
+        sg = np.sign(np.nan_to_num(d, nan=0))
+        for b in range(t, max(t - LOOKBACK_DAYS, 1), -1):
+            if sg[b] != 0 and sg[b - 1] != 0 and sg[b] != sg[b - 1]:
+                xs["%d_%d" % (fa, sl)] = [int(sg[b]), t - b, _f(d[t] / ema[sl][t] * 100)]
+                break
+    if xs:
+        out["x"] = xs
+    # mean reversion: % distance of the close from SMA / EMA of 20, 50, 100, 200 days (only kept when stretched at least 5% either way)
+    if n >= 120:
+        dv = []
+        for kind in ("sma", "ema"):
+            for p in MR_PERIODS:
+                m = s.rolling(p).mean().to_numpy()[t] if kind == "sma" else (ema.get(p, s.ewm(span=p, adjust=False).mean().to_numpy())[t])
+                dv.append(_f((C[t] / m - 1) * 100) if np.isfinite(m) and m else None)
+        if any(v is not None and abs(v) >= 5 for v in dv):
+            out["mr"] = dv
+    # Supertrend (10, 3) on the last 500 bars
+    if n >= 40:
+        m0 = max(0, n - 500)
+        h_, l_, c_ = H[m0:], L[m0:], C[m0:]
+        pc = np.concatenate([[c_[0]], c_[:-1]])
+        tr = np.maximum(h_ - l_, np.maximum(np.abs(h_ - pc), np.abs(l_ - pc)))
+        atr = pd.Series(tr).ewm(alpha=1.0 / 10, adjust=False).mean().to_numpy()
+        hl2 = (h_ + l_) / 2
+        ub, lb = hl2 + 3 * atr, hl2 - 3 * atr
+        m = len(c_)
+        fu, fl, dr, stl = ub.copy(), lb.copy(), np.ones(m), np.zeros(m)
+        for i in range(1, m):
+            fu[i] = ub[i] if (ub[i] < fu[i - 1] or c_[i - 1] > fu[i - 1]) else fu[i - 1]
+            fl[i] = lb[i] if (lb[i] > fl[i - 1] or c_[i - 1] < fl[i - 1]) else fl[i - 1]
+            if dr[i - 1] == 1:
+                dr[i] = -1 if c_[i] < fl[i] else 1
+            else:
+                dr[i] = 1 if c_[i] > fu[i] else -1
+        stl = np.where(dr == 1, fl, fu)
+        flips = np.nonzero(dr[1:] != dr[:-1])[0]
+        since = int(m - 1 - (flips[-1] + 1)) if len(flips) else m - 1
+        out["st"] = [int(dr[-1]), since, _f(stl[-1], 4), _f((c_[-1] / stl[-1] - 1) * 100)]
     # candlestick patterns of the last CANDLE_DAYS bars
     if n >= 30 and np.all(np.isfinite([O[-1], H[-1], L[-1]])):
         pats = candle_patterns(O, H, L, C)
@@ -200,7 +265,7 @@ def scan_universe(uid):
     fresh = {s: df for s, df in frames.items() if (freshest - df.index[-1]).days <= STALE_DAYS}
     if len(fresh) < max(20, 0.3 * len(uni)):
         raise SystemExit("only %d of %d securities downloaded for %s - stopping so the old file is kept" % (len(fresh), len(uni), uid))
-    rows = {"hi": [], "ath": [], "bb": [], "vol": [], "candle": []}
+    rows = {"hi": [], "ath": [], "bb": [], "vol": [], "candle": [], "x": [], "mr": [], "st": [], "rb": []}
     for sym, df in fresh.items():
         try:
             base, sig = scan_one(df)
@@ -221,7 +286,7 @@ def scan_universe(uid):
     out = dict(updated=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), asof=str(freshest.date()), id=uid, label=meta["label"], universe=len(uni), scanned=len(fresh),
                failed=failed, lookback=LOOKBACK_DAYS, patterns=[dict(id=i, key=p[0], bias=p[1], n=p[2], name=p[3]) for i, p in enumerate(PATTERNS)], **rows)
     size = G.write_json(os.path.join(OUT_DIR, "breakouts_%s.json" % uid), out)
-    print("Done %s: scanned %d | 52w %d | ATH %d | BB %d | volume %d | candles %d | %d KB" % (meta["label"], len(fresh), len(rows["hi"]), len(rows["ath"]), len(rows["bb"]), len(rows["vol"]), len(rows["candle"]), size // 1024), flush=True)
+    print("Done %s: scanned %d | 52w %d | ATH %d | BB %d | volume %d | candles %d | EMA x %d | stretched %d | supertrend %d | range %d | %d KB" % (meta["label"], len(fresh), len(rows["hi"]), len(rows["ath"]), len(rows["bb"]), len(rows["vol"]), len(rows["candle"]), len(rows["x"]), len(rows["mr"]), len(rows["st"]), len(rows["rb"]), size // 1024), flush=True)
 
 
 def main(argv=None):

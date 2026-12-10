@@ -523,8 +523,12 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="bo" data-panel="bo">Breakout / Reversal</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="hi" data-panel="hi">52W High</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="ath" data-panel="ath">ATH</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="rb" data-panel="rb">Range Breakout</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="bb" data-panel="bb">Bollinger Band</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="volbo" data-panel="volbo">Volume Breakout</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="ema" data-panel="ema">EMA Crossover</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="mr" data-panel="mr">Mean Reversion</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="st" data-panel="st">Supertrend</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="candle" data-panel="candle">Candlestick</button>
   </div>
 
@@ -841,8 +845,12 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 
 <section class="subpanel" id="panel-hi"><div class="card bk" data-bk="hi"><h4>52-Week High Breakout</h4><div class="gl-msg">Close breaks above the highest close of the previous 52 weeks. Fresh = the first day it happened.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
 <section class="subpanel" id="panel-ath"><div class="card bk" data-bk="ath"><h4>All-Time High Breakout</h4><div class="gl-msg">Close breaks above the highest close ever recorded (history from 2000 or listing). Fresh = first day.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
+<section class="subpanel" id="panel-rb"><div class="card bk" data-bk="rb"><h4>Range Breakout</h4><div class="gl-msg">Chartink method: Daily Close > the highest close of the previous N days (N = 20, 50, 60, 100, 200 or 252). Fresh = first day.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
 <section class="subpanel" id="panel-bb"><div class="card bk" data-bk="bb"><h4>Bollinger Band Breakout</h4><div class="gl-msg">Close above the upper Bollinger Band (20, 2). Fresh = first close outside the band.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
 <section class="subpanel" id="panel-volbo"><div class="card bk" data-bk="volbo"><h4>Volume Breakout</h4><div class="gl-msg">Volume above the highest volume of the previous 60 days. Fresh = first day.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
+<section class="subpanel" id="panel-ema"><div class="card bk" data-bk="ema"><h4>EMA Crossover</h4><div class="gl-msg">Fast EMA crossing the slow EMA. Golden = fast crosses above slow, Death = fast crosses below slow.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
+<section class="subpanel" id="panel-mr"><div class="card bk" data-bk="mr"><h4>Mean Reversion</h4><div class="gl-msg">How far the close is stretched from its moving average. Above = overbought, below = oversold.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
+<section class="subpanel" id="panel-st"><div class="card bk" data-bk="st"><h4>Supertrend (10, 3)</h4><div class="gl-msg">Bullish = price above the Supertrend line, bearish = below. Pick the trend and how recently it flipped.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
 <section class="subpanel" id="panel-candle"><div class="card bk" data-bk="candle"><h4>Candlestick Scanner</h4><div class="gl-msg">Single, double and triple candle patterns on the latest 5 days.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
 </section>
 <!-- ================= RELATIVE STRENGTH ================= -->
@@ -6142,35 +6150,34 @@ html[data-locked="1"]{overflow:hidden;}
 <script id="bk-js">
 (function(){
   var UNI=[['stocks','Indian Stocks'],['india_etf','Indian ETFs'],['global_etf','Global ETFs']];
-  var cache={};
+  var cache={}, GROUPS=undefined, gsets={};
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function nf(v,d){return v==null||isNaN(v)?'–':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});}
   function pc(v){return v==null?'–':'<span class="'+(v>=0?'bk-up':'bk-dn')+'">'+(v>0?'+':'')+nf(v,2)+'%</span>';}
   function xs(v){return v==null?'–':nf(v,1)+'×';}
   function vol(v){v=+v; return v>=1e7?nf(v/1e7,2)+' Cr':v>=1e5?nf(v/1e5,2)+' L':nf(v,0);}
   function ago(d){return d===0?'<span class="bk-new">Today</span>':d===1?'<span class="bk-new">1 day ago</span>':'<span class="bk-old">'+d+' days ago</span>';}
-  // every tab: columns [label, key, align, value-for-sorting, html]. Rows are the scanner rows; r.a = the signal array.
+  function badge(t,good){return '<span class="bk-pat '+(good?'bull':'bear')+'">'+t+'</span>';}
   var BASE=[['Symbol','s','',function(r){return r.s;},function(r){return '<b>'+esc(r.s)+'</b>';}],
             ['Name','n','',function(r){return r.n;},function(r){return esc(r.n);}],
-            ['Group','g','',function(r){return r.g;},function(r){return esc(r.g);}],
+            ['Group','g','',function(r){return r.g;},function(r){return esc(String(r.g||'').replace('|',' · '));}],
             ['Close','c','num',function(r){return r.c;},function(r){return nf(r.c,2);}],
             ['Day %','ch','num',function(r){return r.ch;},function(r){return pc(r.ch);}]];
-  function sig(r,m){return m.get(r);}
+  var D_ALL='<option value="1">Today</option><option value="2">Last 2 days</option><option value="3">Last 3 days</option><option value="5">Last 5 days</option><option value="10" selected>Last 10 days</option>';
+  function lvCols(lab){return [
+     ['Broke out','d','',function(r,a){return a[0];},function(r,a){return ago(a[0]);}],
+     [lab,'l','num',function(r,a){return a[1];},function(r,a){return nf(a[1],2);}],
+     ['% above at breakout','p','num',function(r,a){return a[2];},function(r,a){return pc(a[2]);}],
+     ['% above now','pn','num',function(r,a){return a[3];},function(r,a){return pc(a[3]);}],
+     ['Volume vs 20d avg','v','num',function(r,a){return a[4];},function(r,a){return xs(a[4]);}]];}
+  var MRP=[20,50,100,200];
   var TABS={
-   hi:{mode:true,get:function(r,o){return o.mode==='365'?r.b:r.a;},cols:function(){return [
-     ['Broke out','d','',function(r,a){return a[0];},function(r,a){return ago(a[0]);}],
-     ['Prior 52W high','l','num',function(r,a){return a[1];},function(r,a){return nf(a[1],2);}],
-     ['% above at breakout','p','num',function(r,a){return a[2];},function(r,a){return pc(a[2]);}],
-     ['% above now','pn','num',function(r,a){return a[3];},function(r,a){return pc(a[3]);}],
-     ['Volume vs 20d avg','v','num',function(r,a){return a[4];},function(r,a){return xs(a[4]);}]];}},
-   ath:{get:function(r){return r.a;},cols:function(){return [
-     ['Broke out','d','',function(r,a){return a[0];},function(r,a){return ago(a[0]);}],
-     ['Prior ATH','l','num',function(r,a){return a[1];},function(r,a){return nf(a[1],2);}],
-     ['% above at breakout','p','num',function(r,a){return a[2];},function(r,a){return pc(a[2]);}],
-     ['% above now','pn','num',function(r,a){return a[3];},function(r,a){return pc(a[3]);}],
-     ['Volume vs 20d avg','v','num',function(r,a){return a[4];},function(r,a){return xs(a[4]);}],
+   hi:{mode:true,get:function(r,o){return o.mode==='365'?r.b:r.a;},cols:function(){return lvCols('Prior 52W high');}},
+   ath:{get:function(r){return r.a;},cols:function(){return lvCols('Prior ATH').concat([
      ['Previous ATH on','pd','',function(r,a){return a[6];},function(r,a){return esc(a[6]);}],
-     ['Years since','y','num',function(r,a){return a[7];},function(r,a){return nf(a[7],1);}]];}},
+     ['Years since','y','num',function(r,a){return a[7];},function(r,a){return nf(a[7],1);}]]);}},
+   rb:{ctl:'<label>Range (days)<select data-f="per"><option>20</option><option>50</option><option selected>60</option><option>100</option><option>200</option><option>252</option></select></label>',
+       get:function(r,o){return r.a&&r.a[o.per];},cols:function(o){return lvCols('Highest close of previous '+o.per+'d');}},
    bb:{squeeze:true,get:function(r){return r.a;},cols:function(){return [
      ['Broke out','d','',function(r,a){return a[0];},function(r,a){return ago(a[0]);}],
      ['Upper band','l','num',function(r,a){return a[1];},function(r,a){return nf(a[1],2);}],
@@ -6186,48 +6193,121 @@ html[data-locked="1"]{overflow:hidden;}
      ['vs 20d avg','v','num',function(r,a){return a[2];},function(r,a){return xs(a[2]);}],
      ['vs 60d max','m','num',function(r,a){return a[3];},function(r,a){return xs(a[3]);}],
      ['Price that day','pr','num',function(r,a){return a[4];},function(r,a){return pc(a[4]);}],
-     ['Since then','sn','num',function(r,a){return a[6];},function(r,a){return pc(a[6]);}]];}}
+     ['Since then','sn','num',function(r,a){return a[6];},function(r,a){return pc(a[6]);}]];}},
+   ema:{key:'x',days:'<label>Crossed within<select data-f="days"><option value="1">Today</option><option value="2">Last 2 days</option><option value="3">Last 3 days</option><option value="5">Last 5 days</option><option value="10" selected>Last 10 days</option></select></label>',
+     ctl:'<label>Cross type<select data-f="ct"><option value="1">Golden (fast crosses above slow)</option><option value="-1">Death (fast crosses below slow)</option></select></label>'+
+         '<label>Fast EMA<select data-f="fast"><option>5</option><option>10</option><option>20</option><option selected>50</option><option>100</option></select></label>'+
+         '<label>Slow EMA<select data-f="slow"></select></label>',
+     get:function(r,o){var a=r.a&&r.a[o.fast+'_'+o.slow]; return a&&a[0]==+o.ct?a:null;},
+     cols:function(o){return [
+     ['Crossed','d','',function(r,a){return a[1];},function(r,a){return ago(a[1]);}],
+     ['Cross','t','',function(r,a){return a[0];},function(r,a){return a[0]>0?badge('Golden '+o.fast+'/'+o.slow,1):badge('Death '+o.fast+'/'+o.slow,0);}],
+     ['EMA '+o.fast+' vs EMA '+o.slow+' now','g','num',function(r,a){return a[2];},function(r,a){return pc(a[2]);}]];},
+     test:function(a,o,D){return a[1]<D;}},
+   mr:{key:'mr',nodays:true,
+     ctl:'<label>Signal<select data-f="side"><option value="up">Overbought (stretched above MA)</option><option value="dn">Oversold (stretched below MA)</option></select></label>'+
+         '<label>Deviation<select data-f="th"><option value="5">5% or more</option><option value="10" selected>10% or more</option><option value="15">15% or more</option><option value="20">20% or more</option></select></label>'+
+         '<label>Moving average<select data-f="mat"><option value="0">SMA</option><option value="4">EMA</option></select></label>'+
+         '<label>MA period<select data-f="per"><option>20</option><option selected>50</option><option>100</option><option>200</option></select></label>',
+     val:function(r,o){var v=r.a[(+o.mat)+MRP.indexOf(+o.per)]; return v;},
+     get:function(r,o){var v=TABS.mr.val(r,o); if(v==null)return null; return (o.side==='up'?v>=+o.th:v<=-+o.th)?[v]:null;},
+     cols:function(o){return [
+     ['Distance from '+(o.mat==='0'?'SMA':'EMA')+o.per,'dv','num',function(r,a){return a[0];},function(r,a){return pc(a[0]);}],
+     ['Signal','sg','',function(r,a){return a[0];},function(r,a){return a[0]>0?badge('Overbought',0):badge('Oversold',1);}]]
+       .concat(MRP.map(function(p,i){return ['vs '+(o.mat==='0'?'SMA':'EMA')+p,'m'+p,'num',function(r){return r.a[(+o.mat)+i];},function(r){return pc(r.a[(+o.mat)+i]);}];}));},
+     test:function(){return true;}, sortFirst:'dv'},
+   st:{key:'st',days:'<label>Trend flipped within<select data-f="days"><option value="1">Today</option><option value="2">Last 2 days</option><option value="3">Last 3 days</option><option value="5">Last 5 days</option><option value="10" selected>Last 10 days</option><option value="20">Last 20 days</option><option value="9999">Any time (current trend)</option></select></label>',
+     ctl:'<label>Trend<select data-f="tr"><option value="1">Bullish (price above Supertrend)</option><option value="-1">Bearish (price below Supertrend)</option></select></label>',
+     get:function(r,o){return r.a&&r.a[0]===+o.tr?r.a:null;},
+     cols:function(){return [
+     ['Trend','t','',function(r,a){return a[0];},function(r,a){return a[0]>0?badge('Bullish',1):badge('Bearish',0);}],
+     ['Flipped','d','',function(r,a){return a[1];},function(r,a){return a[1]>=250?'<span class="bk-old">250+ days ago</span>':ago(a[1]);}],
+     ['Supertrend level','l','num',function(r,a){return a[2];},function(r,a){return nf(a[2],2);}],
+     ['Close vs line','p','num',function(r,a){return a[3];},function(r,a){return pc(a[3]);}]];},
+     test:function(a,o,D){return a[1]<D;}}
   };
-  var PATS=null;
 
   function load(uid,cb){
     if(cache[uid]){cb(cache[uid]);return;}
     fetch('data/breakouts_'+uid+'.json?v='+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){cache[uid]=d;cb(d);}).catch(function(){cb(null);});
   }
+  function loadGroups(cb){
+    if(GROUPS!==undefined){cb(GROUPS);return;}
+    fetch('data/rs_groups.json').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){GROUPS=j&&j.groups?j:null;cb(GROUPS);}).catch(function(){GROUPS=null;cb(null);});
+  }
+  function gset(id){
+    if(!id||!GROUPS)return null;
+    if(!gsets[id]){var g=GROUPS.groups.filter(function(x){return x.id===id;})[0]; gsets[id]=g?new Set(g.symbols):null;}
+    return gsets[id];
+  }
+  function opts(first,list){return '<option value="">'+first+'</option>'+list.map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>';}).join('');}
+  function mk(g){var p=String(g||'').split('|'); return p[0];}
+  function ck(g){var p=String(g||'').split('|'); return p.length>1?p[1]:p[0];}
+
   function init(root){
     var key=root.dataset.bk, T=TABS[key]||{}, isC=key==='candle';
     var ctl=root.querySelector('.bk-ctl'), info=root.querySelector('.bk-info'), chips=root.querySelector('.bk-chips'),
         thead=root.querySelector('thead'), tbody=root.querySelector('tbody');
-    var st={uid:'stocks',days:'10',q:'',mode:'252',sq:false,up:false,bias:'bullish',nc:'0',pats:{},sort:null,dir:-1};
+    var st={uid:'stocks',days:'10',q:'',mode:'252',sq:false,up:false,bias:'bullish',nc:'0',pats:{},sort:null,dir:1,gi:'',gs:'',per:'60',ct:'1',fast:'50',slow:'100',side:'up',th:'10',mat:'0',tr:'1',_fu:null};
+    if(key==='mr')st.per='50';
     var h='<label>Universe<select data-f="uid">'+UNI.map(function(u){return '<option value="'+u[0]+'">'+u[1]+'</option>';}).join('')+'</select></label>';
+    h+='<label class="bk-gi"><span class="bk-gil">Index</span><select data-f="gi"></select></label><label class="bk-gs"><span class="bk-gsl">Sector / theme</span><select data-f="gs"></select></label>';
     if(isC){
       h+='<label>View<select data-f="bias"><option value="bullish">Bullish</option><option value="bearish">Bearish</option></select></label>'+
          '<label>Candles<select data-f="nc"><option value="0">All</option><option value="1">Single</option><option value="2">Double</option><option value="3">Triple</option></select></label>'+
          '<label>Pattern formed<select data-f="days"><option value="1">Today</option><option value="2">Last 2 days</option><option value="3">Last 3 days</option><option value="5" selected>Last 5 days</option></select></label>';
       st.days='5';
-    } else {
-      h+='<label>Breakout within<select data-f="days"><option value="1">Today</option><option value="2">Last 2 days</option><option value="3">Last 3 days</option><option value="5">Last 5 days</option><option value="10" selected>Last 10 days</option></select></label>';
-    }
+    } else if(T.days){ h+=T.days; }
+    else if(!T.nodays){ h+='<label>Breakout within<select data-f="days">'+D_ALL+'</select></label>'; }
     if(T.mode) h+='<label>52-week measured as<select data-f="mode"><option value="252">252 trading days</option><option value="365">365 trading days (Chartink)</option></select></label>';
+    if(T.ctl) h+=T.ctl;
     if(T.squeeze) h+='<label class="ck"><input type="checkbox" data-f="sq"> Only after a squeeze</label>';
     if(T.upOnly) h+='<label class="ck"><input type="checkbox" data-f="up"> Only price-up days</label>';
     h+='<label>Search<input type="text" data-f="q" placeholder="symbol or name"></label>';
     ctl.innerHTML=h;
-    ctl.addEventListener('input',function(e){var f=e.target.dataset.f; if(!f)return; st[f]=e.target.type==='checkbox'?e.target.checked:e.target.value; if(f==='uid'||f==='bias'||f==='nc')st.pats={}; draw();});
-    ctl.addEventListener('change',function(e){var f=e.target.dataset.f; if(f==='uid')draw(true);});
+    ctl.querySelectorAll('select[data-f=per],select[data-f=days]').forEach(function(x){ if(st[x.dataset.f]) x.value=st[x.dataset.f]; });
+    function slows(){var f=+st.fast, sel=ctl.querySelector('[data-f=slow]'); if(!sel)return; var all=[10,20,50,100,200].filter(function(v){return v>f;}); if(all.indexOf(+st.slow)<0)st.slow=String(all[Math.min(1,all.length-1)]); sel.innerHTML=all.map(function(v){return '<option'+(v==+st.slow?' selected':'')+'>'+v+'</option>';}).join('');}
+    slows();
+    ctl.addEventListener('input',function(e){var f=e.target.dataset.f; if(!f)return; st[f]=e.target.type==='checkbox'?e.target.checked:e.target.value; if(f==='uid'||f==='bias'||f==='nc')st.pats={}; if(f==='uid'){st.gi='';st.gs='';} if(f==='fast')slows(); if(f!=='q')st.sort=null; draw();});
     function msg(t){info.textContent=t; thead.innerHTML=''; tbody.innerHTML=''; chips.innerHTML='';}
-    function draw(reload){
-      load(st.uid,function(d){
+    function fillGroups(d){
+      var gi=ctl.querySelector('[data-f=gi]'), gs=ctl.querySelector('[data-f=gs]'), L1=ctl.querySelector('.bk-gil'), L2=ctl.querySelector('.bk-gsl'), W1=ctl.querySelector('.bk-gi');
+      if(st.uid==='stocks'){
+        L1.textContent='Index'; L2.textContent='Sector / theme'; W1.style.display='';
+        var gl=GROUPS&&GROUPS.groups?GROUPS.groups:[];
+        gi.innerHTML=opts('All NSE stocks',gl.filter(function(x){return x.kind==='index';}).map(function(x){return [x.id,x.label+' ('+x.n+')'];}));
+        gs.innerHTML=opts('All sectors & themes',gl.filter(function(x){return x.kind==='sector';}).sort(function(a,b){return a.label.localeCompare(b.label);}).map(function(x){return [x.id,x.label+' ('+x.n+')'];}));
+      } else {
+        var all=(d.st||[]), c1={}, c2={};
+        all.forEach(function(r){var m=st.uid==='global_etf'?mk(r.g):'', c=st.uid==='global_etf'?ck(r.g):r.g; if(m)c1[m]=(c1[m]||0)+1; if(c)c2[c]=(c2[c]||0)+1;});
+        var lst=function(o){return Object.keys(o).sort().map(function(v){return [v,v+' ('+o[v]+')'];});};
+        L1.textContent='Market'; L2.textContent='Category'; W1.style.display=st.uid==='global_etf'?'':'none';
+        gi.innerHTML=opts('All markets',lst(c1)); gs.innerHTML=opts('All categories',lst(c2));
+      }
+      gi.value=st.gi; gs.value=st.gs;
+    }
+    function keep(r){
+      if(!st.gi&&!st.gs)return true;
+      if(st.uid==='stocks'){var a=gset(st.gi), b=gset(st.gs); return (!a||a.has(r.s))&&(!b||b.has(r.s));}
+      var m=st.uid==='global_etf'?mk(r.g):'', c=st.uid==='global_etf'?ck(r.g):r.g;
+      return (!st.gi||m===st.gi)&&(!st.gs||c===st.gs);
+    }
+    function draw(){
+      loadGroups(function(){ load(st.uid,function(d){
         if(!d){msg('No data yet for this universe. Run the "Update Breakout Scans" workflow in GitHub Actions (Actions tab).');return;}
+        if(st._fu!==st.uid){fillGroups(d); st._fu=st.uid;}
+        if(st.uid==='stocks'&&!GROUPS&&(st.gi||st.gs)){st.gi='';st.gs='';}
         var D=+st.days, q=st.q.trim().toLowerCase(), rows=[], cols, nm='';
         var head='Data as of '+d.asof+' · '+d.scanned+' of '+d.universe+' scanned';
+        if(st.uid==='stocks'&&!GROUPS)head+=' · Index/sector lists not loaded yet (data/rs_groups.json)';
         if(isC){
-          PATS=d.patterns; var byId={}; d.patterns.forEach(function(p){byId[p.id]=p;});
+          var byId={}; d.patterns.forEach(function(p){byId[p.id]=p;});
           var list=d.patterns.filter(function(p){return p.bias===st.bias&&(st.nc==='0'||p.n==+st.nc);});
-          var cnt={}; d.candle.forEach(function(r){r.p.forEach(function(x){if(x[1]<D){cnt[x[0]]=(cnt[x[0]]||0)+1;}});});
+          var cnt={}; d.candle.forEach(function(r){if(!keep(r))return; r.p.forEach(function(x){if(x[1]<D){cnt[x[0]]=(cnt[x[0]]||0)+1;}});});
           chips.innerHTML=list.map(function(p){return '<button type="button" class="echip" aria-pressed="'+(st.pats[p.id]?'true':'false')+'" data-p="'+p.id+'">'+esc(p.name)+' ('+(cnt[p.id]||0)+')</button>';}).join('');
           var sel=Object.keys(st.pats).filter(function(k){return st.pats[k];}).map(Number);
           d.candle.forEach(function(r){
+            if(!keep(r))return;
             var m=r.p.filter(function(x){var p=byId[x[0]]; return x[1]<D&&p.bias===st.bias&&(st.nc==='0'||p.n==+st.nc)&&(!sel.length||sel.indexOf(x[0])>=0);});
             if(!m.length)return; if(q&&(r.s+' '+r.n).toLowerCase().indexOf(q)<0)return;
             rows.push({r:r,m:m,a:[Math.min.apply(null,m.map(function(x){return x[1];}))],np:m.length});
@@ -6238,26 +6318,32 @@ html[data-locked="1"]{overflow:hidden;}
           nm=' · '+rows.length+' stocks/ETFs with '+st.bias+' patterns';
         } else {
           chips.innerHTML='';
-          d[key==='volbo'?'vol':key].forEach(function(r){
-            var a=T.get(r,st); if(!a)return; if(a[0]>=D)return;
+          var src=d[T.key||(key==='volbo'?'vol':key)]||[];
+          src.forEach(function(r){
+            if(!keep(r))return;
+            var a=T.get(r,st); if(!a)return;
+            if(T.test){ if(!T.test(a,st,D))return; } else if(a[0]>=D)return;
             if(q&&(r.s+' '+r.n).toLowerCase().indexOf(q)<0)return;
             if(T.squeeze&&st.sq&&!a[8])return; if(T.upOnly&&st.up&&!a[5])return;
             rows.push({r:r,a:a});
           });
-          cols=BASE.map(function(c){return [c[0],c[1],c[2],function(o){return c[3](o.r);},function(o){return c[4](o.r);}];}).concat(T.cols().map(function(c){return [c[0],c[1],c[2],function(o){return c[3](o.r,o.a);},function(o){return c[4](o.r,o.a);}];}));
-          nm=' · '+rows.length+' breakouts';
+          if(key==='ema'&&(+st.fast)>=(+st.slow)){msg('Fast EMA must be smaller than slow EMA.');return;}
+          cols=BASE.map(function(c){return [c[0],c[1],c[2],function(o){return c[3](o.r);},function(o){return c[4](o.r);}];}).concat(T.cols(st).map(function(c){return [c[0],c[1],c[2],function(o){return c[3](o.r,o.a);},function(o){return c[4](o.r,o.a);}];}));
+          nm=' · '+rows.length+' found';
         }
-        var sc=st.sort; if(sc==null){ sc=cols.findIndex(function(c){return c[1]==='d';}); st.sort=sc; st.dir=1; }
+        var sc=st.sort;
+        if(sc==null){ var fk=T.sortFirst||'d'; sc=cols.findIndex(function(c){return c[1]===fk;}); if(sc<0)sc=0; st.sort=sc; st.dir=(fk==='dv'&&st.side==='up')?-1:1; }
+        if(sc>=cols.length){sc=0;st.sort=0;}
         rows.sort(function(x,y){var a=cols[sc][3](x),b=cols[sc][3](y); if(a==null)return 1; if(b==null)return -1; return (typeof a==='string'?a.localeCompare(b):a-b)*st.dir;});
         info.textContent=head+nm;
         thead.innerHTML='<tr>'+cols.map(function(c,i){return '<th class="'+c[2]+'" data-c="'+i+'">'+c[0]+(i===sc?(st.dir>0?' ▲':' ▼'):'')+'</th>';}).join('')+'</tr>';
         tbody.innerHTML=rows.length?rows.slice(0,1500).map(function(o){return '<tr>'+cols.map(function(c){return '<td class="'+c[2]+'">'+c[4](o)+'</td>';}).join('')+'</tr>';}).join(''):'<tr><td colspan="'+cols.length+'" class="gl-msg">Nothing found for these filters.</td></tr>';
         thead._cols=cols;
-      });
+      }); });
     }
     thead.addEventListener('click',function(e){var th=e.target.closest('th'); if(!th)return; var i=+th.dataset.c; if(st.sort===i)st.dir=-st.dir; else{st.sort=i; st.dir=thead._cols[i][2]==='num'?-1:1;} draw();});
     chips.addEventListener('click',function(e){var b=e.target.closest('button'); if(!b)return; var p=b.dataset.p; st.pats[p]=!st.pats[p]; draw();});
-    root._draw=draw; draw();
+    draw();
   }
   document.querySelectorAll('.bk').forEach(function(root){
     var pnl=root.closest('section'), done=false;
