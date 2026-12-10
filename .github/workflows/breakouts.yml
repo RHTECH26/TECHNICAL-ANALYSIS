@@ -1,0 +1,49 @@
+name: Update Breakout Scans
+
+on:
+  schedule:
+    - cron: "45 11 * * 1-5"      # 5:15 PM IST, Mon-Fri (Indian stocks and ETFs, after the close)
+    - cron: "30 4 * * 2-6"       # 10:00 AM IST (Global ETFs, after the US close)
+  workflow_dispatch:             # lets you run it manually from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: breakouts.yml
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        universe: [stocks, india_etf, global_etf]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install yfinance pandas numpy openpyxl
+      - run: python scan_breakouts.py ${{ matrix.universe }}
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "actions@github.com"
+          mkdir -p /tmp/keep
+          cp -f data/breakouts_${{ matrix.universe }}.json /tmp/keep/ || exit 0
+          git add data/breakouts_${{ matrix.universe }}.json
+          git diff --staged --quiet || git commit -q -m "Update breakout scans (${{ matrix.universe }})"
+          for attempt in 1 2 3 4 5; do
+            git push && break
+            echo "Push attempt $attempt failed - taking the latest main and re-applying the new data..."
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            cp -f /tmp/keep/*.json data/
+            git add data/breakouts_${{ matrix.universe }}.json
+            git diff --staged --quiet || git commit -q -m "Update breakout scans (${{ matrix.universe }})"
+            sleep 5
+          done
