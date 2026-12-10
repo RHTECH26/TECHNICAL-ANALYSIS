@@ -901,6 +901,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="dw">DW P&amp;F</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="dwq">DW Quant</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="rrg">RRG</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="ms">Mansfield RS</button>
   </div>
   <div class="rs-subpanel active" id="rs-sub-mom">
   <div class="card">
@@ -1074,6 +1075,16 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
       </div>
       <div style="margin-top:10px;"><button type="button" class="echip" id="rrg-more" style="display:none;">Show more</button></div>
       <div id="rrg-notshown"></div>
+    </div>
+  </div>
+
+  <div class="rs-subpanel" id="rs-sub-ms">
+    <div class="card ms" id="ms-root">
+      <h4>Mansfield Relative Strength (Weinstein)</h4>
+      <div class="gl-msg">MRS = (Close ÷ Benchmark ÷ its 52-week average − 1) × 100. Above zero = stronger than its own normal relationship with the benchmark. Weekly uses 52 weeks and the 30-week MA, Daily uses 200 days and the 150-day MA.</div>
+      <div class="bk-ctl" id="ms-ctl"></div>
+      <div class="bk-info gl-msg" id="ms-info"></div>
+      <div class="gv-scroll bk-scroll"><table><thead id="ms-head"></thead><tbody id="ms-body"></tbody></table></div>
     </div>
   </div>
 </section>
@@ -6350,5 +6361,149 @@ html[data-locked="1"]{overflow:hidden;}
     function go(){ if(!done){done=true; init(root);} }
     new MutationObserver(function(){ if(pnl.classList.contains('active')) go(); }).observe(pnl,{attributes:true,attributeFilter:['class']});
   });
+})();
+</script>
+
+<style id="ms-css">
+#panel-rs .bk-scroll thead th{text-align:left; height:auto; padding:7px 11px; cursor:pointer;}
+#panel-rs .bk-scroll thead th.num{text-align:right;}
+#panel-rs .bk-scroll td{padding:7px 11px;}
+#panel-rs .bk-scroll table{font-size:12.5px;}
+</style>
+
+<script id="ms-js">
+(function(){
+  var UNI=[['stocks','Indian Stocks'],['india_etf','Indian ETFs'],['global_etf','Global ETFs']];
+  var cache={}, GROUPS=undefined, gsets={}, started=false;
+  var STG={1:['Stage 1 · Basing',0],2:['Stage 2 · Advancing',1],3:['Stage 3 · Topping',0],4:['Stage 4 · Declining',0]};
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function nf(v,d){return v==null||isNaN(v)?'–':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});}
+  function pc(v){return v==null?'–':'<span class="'+(v>=0?'bk-up':'bk-dn')+'">'+(v>0?'+':'')+nf(v,2)+'%</span>';}
+  function num(v){return v==null?'–':'<span class="'+(v>=0?'bk-up':'bk-dn')+'">'+(v>0?'+':'')+nf(v,2)+'</span>';}
+  function $(id){return document.getElementById(id);}
+  function opts(first,list){return '<option value="">'+first+'</option>'+list.map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>';}).join('');}
+  function mk(g){return String(g||'').split('|')[0];}
+  function ck(g){var p=String(g||'').split('|'); return p.length>1?p[1]:p[0];}
+  function loadJ(u,cb){fetch(u+'?v='+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json();}).then(cb).catch(function(){cb(null);});}
+  function loadGroups(cb){ if(GROUPS!==undefined){cb(GROUPS);return;} loadJ('data/rs_groups.json',function(j){GROUPS=j&&j.groups?j:null;cb(GROUPS);}); }
+  function gset(id){ if(!id||!GROUPS)return null; if(!gsets[id]){var g=GROUPS.groups.filter(function(x){return x.id===id;})[0]; gsets[id]=g?new Set(g.symbols):null;} return gsets[id]; }
+  var st={uid:'stocks',tf:'W',view:'rank',gi:'',gs:'',q:'',minm:'',xw:'4',len:'1',gap:'0',th:'0',mrise:false,rrise:false,brk:false,sort:'m',dir:-1,_fu:null,_ft:null};
+  var ctl=$('ms-ctl'), info=$('ms-info'), thead=$('ms-head'), tbody=$('ms-body');
+  function unitName(){return st.tf==='W'?'weeks':'days';}
+  function buildCtl(){
+    var W=st.tf==='W';
+    var h='<label>Universe<select data-f="uid">'+UNI.map(function(u){return '<option value="'+u[0]+'"'+(u[0]===st.uid?' selected':'')+'>'+u[1]+'</option>';}).join('')+'</select></label>'+
+      '<label>Time frame<select data-f="tf"><option value="W"'+(W?' selected':'')+'>Weekly (1 week) · MRS 52, MA 30</option><option value="D"'+(W?'':' selected')+'>Daily (1 day) · MRS 200, MA 150</option></select></label>'+
+      '<label class="bk-gi"><span class="bk-gil">Index</span><select data-f="gi"></select></label><label class="bk-gs"><span class="bk-gsl">Sector / theme</span><select data-f="gs"></select></label>'+
+      '<label>Show<select data-f="view">'+
+        '<option value="rank">Mansfield RS strength / ranking</option>'+
+        '<option value="cross">Only crossing above zero</option>'+
+        '<option value="div">MRS at a new high, price not</option>'+
+        '<option value="s2">Stage 2 leaders (Weinstein)</option></select></label>';
+    if(st.view==='rank'){
+      h+='<label>MRS above<select data-f="minm"><option value="">Any</option><option value="0">0</option><option value="5">+5</option><option value="10">+10</option><option value="20">+20</option></select></label>';
+    } else if(st.view==='cross'){
+      var o=W?[1,2,3,4,6,8,13]:[1,2,3,5,10,20,40];
+      h+='<label>Crossed above zero within<select data-f="xw">'+o.map(function(v){return '<option value="'+v+'"'+(String(v)===String(st.xw)?' selected':'')+'>last '+v+' '+(v===1?(W?'week':'day'):unitName())+'</option>';}).join('')+'</select></label>';
+    } else if(st.view==='div'){
+      var Ls=W?[['13 weeks (3 months)'],['26 weeks (6 months)'],['52 weeks (1 year)'],['104 weeks (2 years)'],['156 weeks (3 years)']]:[['63 days (3 months)'],['126 days (6 months)'],['252 days (1 year)'],['504 days (2 years)'],['756 days (3 years)']];
+      h+='<label>New high over<select data-f="len">'+Ls.map(function(l,i){return '<option value="'+i+'"'+(String(i)===String(st.len)?' selected':'')+'>'+l[0]+'</option>';}).join('')+'</select></label>'+
+         '<label>Price at least<select data-f="gap"><option value="0">any distance below its high</option><option value="2">2% below its high</option><option value="5">5% below its high</option><option value="10">10% below its high</option></select></label>';
+    } else {
+      h+='<label>MRS above<select data-f="th"><option value="0">0</option><option value="5">+5</option><option value="10">+10 (stronger leaders)</option></select></label>'+
+         '<label class="ck"><input type="checkbox" data-f="mrise"> MRS rising</label><label class="ck"><input type="checkbox" data-f="rrise"> RS average rising</label>'+
+         '<label class="ck"><input type="checkbox" data-f="brk"> Breakout from base on volume</label>';
+    }
+    h+='<label>Search<input type="text" data-f="q" placeholder="symbol or name" value="'+esc(st.q)+'"></label>';
+    ctl.innerHTML=h;
+    ['minm','gap','th'].forEach(function(f){var e=ctl.querySelector('[data-f='+f+']'); if(e)e.value=st[f];});
+    ['mrise','rrise','brk'].forEach(function(f){var e=ctl.querySelector('[data-f='+f+']'); if(e)e.checked=st[f];});
+    st._fu=null;
+  }
+  function fillGroups(d){
+    var gi=ctl.querySelector('[data-f=gi]'), gs=ctl.querySelector('[data-f=gs]'), L1=ctl.querySelector('.bk-gil'), L2=ctl.querySelector('.bk-gsl'), W1=ctl.querySelector('.bk-gi');
+    if(st.uid==='stocks'){
+      L1.textContent='Index'; L2.textContent='Sector / theme'; W1.style.display='';
+      var gl=GROUPS&&GROUPS.groups?GROUPS.groups:[];
+      gi.innerHTML=opts('All NSE stocks',gl.filter(function(x){return x.kind==='index';}).map(function(x){return [x.id,x.label+' ('+x.n+')'];}));
+      gs.innerHTML=opts('All sectors & themes',gl.filter(function(x){return x.kind==='sector';}).sort(function(a,b){return a.label.localeCompare(b.label);}).map(function(x){return [x.id,x.label+' ('+x.n+')'];}));
+    } else {
+      var c1={},c2={};
+      d.rows.forEach(function(r){var m=st.uid==='global_etf'?mk(r.g):'', c=st.uid==='global_etf'?ck(r.g):r.g; if(m)c1[m]=(c1[m]||0)+1; if(c)c2[c]=(c2[c]||0)+1;});
+      var lst=function(o){return Object.keys(o).sort().map(function(v){return [v,v+' ('+o[v]+')'];});};
+      L1.textContent='Market'; L2.textContent='Category'; W1.style.display=st.uid==='global_etf'?'':'none';
+      gi.innerHTML=opts('All markets',lst(c1)); gs.innerHTML=opts('All categories',lst(c2));
+    }
+    gi.value=st.gi; gs.value=st.gs;
+  }
+  function keep(r){
+    if(!st.gi&&!st.gs)return true;
+    if(st.uid==='stocks'){var a=gset(st.gi), b=gset(st.gs); return (!a||a.has(r.s))&&(!b||b.has(r.s));}
+    var m=st.uid==='global_etf'?mk(r.g):'', c=st.uid==='global_etf'?ck(r.g):r.g;
+    return (!st.gi||m===st.gi)&&(!st.gs||c===st.gs);
+  }
+  function msg(t){info.textContent=t; thead.innerHTML=''; tbody.innerHTML='';}
+  function draw(){
+    loadGroups(function(){
+      var go=function(d){
+        if(!d){msg('No data yet for this universe. Run the "Update Mansfield RS" workflow in GitHub Actions (Actions tab).');return;}
+        if(st._fu!==st.uid){fillGroups(d); st._fu=st.uid;}
+        if(st.uid==='stocks'&&!GROUPS&&(st.gi||st.gs)){st.gi='';st.gs='';}
+        if(!d._rk||d._rk[st.tf]===undefined){ // rank by MRS across the whole universe, for this time frame
+          d._rk=d._rk||{}; var arr=d.rows.filter(function(r){return r[st.tf];}).sort(function(a,b){return b[st.tf].m-a[st.tf].m;});
+          arr.forEach(function(r,i){r['k'+st.tf]=i+1;}); d._rk[st.tf]=arr.length;
+        }
+        var tfp=d.tf[st.tf], T=st.tf, q=st.q.trim().toLowerCase(), rows=[], L=tfp.lens[+st.len];
+        d.rows.forEach(function(r){
+          var x=r[T]; if(!x||!keep(r))return;
+          if(q&&(r.s+' '+r.n).toLowerCase().indexOf(q)<0)return;
+          if(st.view==='rank'){ if(st.minm!==''&&!(x.m>+st.minm))return; }
+          else if(st.view==='cross'){ if(x.xa==null||x.xa>=+st.xw)return; }
+          else if(st.view==='div'){ if(!x.mh[+st.len])return; var p=x.pd[+st.len]; if(p==null||p>=-0.0001)return; if(+st.gap&&p>-+st.gap)return; }
+          else { if(x.st!==2||!(x.m>+st.th))return; if(st.mrise&&!(x.m>x.mk))return; if(st.rrise&&!x.rr)return; if(st.brk&&!(x.bb!=null&&x.bv!=null&&x.bv>=1.5))return; }
+          rows.push({r:r,x:x});
+        });
+        var divv=st.view==='div';
+        var cols=[
+          ['Rank','k','num',function(o){return o.r['k'+T];},function(o){return o.r['k'+T];}],
+          ['Symbol','s','',function(o){return o.r.s;},function(o){return '<b>'+esc(o.r.s)+'</b>';}],
+          ['Name','n','',function(o){return o.r.n;},function(o){return esc(o.r.n);}],
+          ['Group','g','',function(o){return o.r.g;},function(o){return esc(String(o.r.g||'').replace('|',' · '));}],
+          ['Close','c','num',function(o){return o.r.c;},function(o){return nf(o.r.c,2);}],
+          ['Day %','ch','num',function(o){return o.r.ch;},function(o){return pc(o.r.ch);}],
+          ['Mansfield RS','m','num',function(o){return o.x.m;},function(o){return num(o.x.m);}],
+          ['MRS '+tfp.k+(T==='W'?'w':'d')+' ago','mk','num',function(o){return o.x.mk;},function(o){return num(o.x.mk);}],
+          ['Crossed above 0','xa','num',function(o){return o.x.xa;},function(o){return o.x.xa==null?'–':(o.x.xa===0?'<span class="bk-new">This '+(T==='W'?'week':'day')+'</span>':'<span class="bk-old">'+o.x.xa+(T==='W'?'w':'d')+' ago</span>');}],
+          ['Stage','st','',function(o){return o.x.st;},function(o){var s=STG[o.x.st]; return '<span class="bk-pat '+(s[1]?'bull':'bear')+'" style="'+(o.x.st===1||o.x.st===3?'background:#64748b;':'')+'">'+s[0]+'</span>';}],
+          ['Close vs '+tfp.stage+(T==='W'?'w':'d')+' MA','dm','num',function(o){return o.x.dm;},function(o){return pc(o.x.dm);}],
+          ['MA slope ('+tfp.k+(T==='W'?'w':'d')+')','sl','num',function(o){return o.x.sl;},function(o){return pc(o.x.sl);}],
+          ['RS avg rising','rr','',function(o){return o.x.rr;},function(o){return o.x.rr?'<span class="bk-up">Yes</span>':'–';}],
+          ['MRS new high ('+L+(T==='W'?'w':'d')+')','mh','',function(o){return o.x.mh[+st.len];},function(o){return o.x.mh[+st.len]?'<span class="bk-new">Yes</span>':'–';}],
+          ['Price vs '+L+(T==='W'?'w':'d')+' high','pd','num',function(o){return o.x.pd[+st.len];},function(o){return pc(o.x.pd[+st.len]);}],
+          ['Base breakout','bb','num',function(o){return o.x.bb;},function(o){return o.x.bb==null?'–':(o.x.bb===0?'This '+(T==='W'?'week':'day'):o.x.bb+(T==='W'?'w':'d')+' ago')+(o.x.bv!=null?' · '+nf(o.x.bv,1)+'× vol':'');}]
+        ];
+        var sc=cols.findIndex(function(c){return c[1]===st.sort;}); if(sc<0)sc=0;
+        if(st._v!==st.view+T){ st._v=st.view+T; var dk={rank:['k',1],cross:['xa',1],div:['m',-1],s2:['m',-1]}[st.view]; st.sort=dk[0]; st.dir=dk[1]; sc=cols.findIndex(function(c){return c[1]===st.sort;}); }
+        rows.sort(function(x,y){var a=cols[sc][3](x),b=cols[sc][3](y); if(a==null)return 1; if(b==null)return -1; return (typeof a==='string'?a.localeCompare(b):a-b)*st.dir;});
+        info.textContent='Data as of '+d.asof+' · benchmark '+d.bench+' · '+d.scanned+' of '+d.universe+' scanned · '+rows.length+' shown'+(st.uid==='stocks'&&!GROUPS?' · Index/sector lists not loaded yet (data/rs_groups.json)':'');
+        thead.innerHTML='<tr>'+cols.map(function(c,i){return '<th class="'+c[2]+'" data-k="'+c[1]+'">'+c[0]+(i===sc?(st.dir>0?' ▲':' ▼'):'')+'</th>';}).join('')+'</tr>';
+        tbody.innerHTML=rows.length?rows.slice(0,1500).map(function(o){return '<tr>'+cols.map(function(c){return '<td class="'+c[2]+'">'+c[4](o)+'</td>';}).join('')+'</tr>';}).join(''):'<tr><td colspan="'+cols.length+'" class="gl-msg">Nothing found for these filters.</td></tr>';
+      };
+      if(cache[st.uid]){go(cache[st.uid]);return;}
+      loadJ('data/mansfield_'+st.uid+'.json',function(d){ if(d)cache[st.uid]=d; go(d); });
+    });
+  }
+  ctl.addEventListener('input',function(e){
+    var f=e.target.dataset.f; if(!f)return;
+    st[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;
+    if(f==='uid'){st.gi='';st.gs='';}
+    if(f==='tf'){ st.xw=st.tf==='W'?'4':'5'; st.len=st.len; }
+    if(f==='view'||f==='tf'){ buildCtl(); }
+    draw();
+  });
+  thead.addEventListener('click',function(e){var th=e.target.closest('th'); if(!th)return; var k=th.dataset.k; if(st.sort===k)st.dir=-st.dir; else{st.sort=k; st.dir=(th.className.indexOf('num')>-1&&k!=='k'&&k!=='xa'&&k!=='bb')?-1:1;} draw();});
+  buildCtl();
+  function start(){ if(!started){started=true; draw();} }
+  document.querySelectorAll('.rs-subnav button[data-rsub="ms"]').forEach(function(b){b.addEventListener('click',start);});
 })();
 </script>
