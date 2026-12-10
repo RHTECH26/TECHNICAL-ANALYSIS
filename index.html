@@ -514,13 +514,18 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   </div>
 </section>
 
-<!-- ================= SCANNER (COT, COTRS, S&R, Breakout / Reversal) ================= -->
+<!-- ================= SCANNER (COT, COTRS, S&R, Breakout / Reversal, 52W High, ATH, Bollinger, Volume, Candlestick) ================= -->
 <section class="panel" id="panel-scanner">
   <div class="subnav" role="tablist" aria-label="Scanners">
     <button type="button" class="echip" role="tab" aria-pressed="true" data-sub="cot" data-panel="cot">COT</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="cotrs" data-panel="cotrs">COTRS</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="sr" data-panel="sr">S&amp;R</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="bo" data-panel="bo">Breakout / Reversal</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="hi" data-panel="hi">52W High</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="ath" data-panel="ath">ATH</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="bb" data-panel="bb">Bollinger Band</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="volbo" data-panel="volbo">Volume Breakout</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="candle" data-panel="candle">Candlestick</button>
   </div>
 
 <section class="subpanel active" id="panel-cot">
@@ -833,6 +838,12 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 </div>
 </section>
 
+
+<section class="subpanel" id="panel-hi"><div class="card bk" data-bk="hi"><h4>52-Week High Breakout</h4><div class="gl-msg">Close breaks above the highest close of the previous 52 weeks. Fresh = the first day it happened.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
+<section class="subpanel" id="panel-ath"><div class="card bk" data-bk="ath"><h4>All-Time High Breakout</h4><div class="gl-msg">Close breaks above the highest close ever recorded (history from 2000 or listing). Fresh = first day.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
+<section class="subpanel" id="panel-bb"><div class="card bk" data-bk="bb"><h4>Bollinger Band Breakout</h4><div class="gl-msg">Close above the upper Bollinger Band (20, 2). Fresh = first close outside the band.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
+<section class="subpanel" id="panel-volbo"><div class="card bk" data-bk="volbo"><h4>Volume Breakout</h4><div class="gl-msg">Volume above the highest volume of the previous 60 days. Fresh = first day.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
+<section class="subpanel" id="panel-candle"><div class="card bk" data-bk="candle"><h4>Candlestick Scanner</h4><div class="gl-msg">Single, double and triple candle patterns on the latest 5 days.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
 </section>
 <!-- ================= RELATIVE STRENGTH ================= -->
 <section class="panel" id="panel-rs">
@@ -6110,4 +6121,148 @@ html[data-locked="1"]{overflow:hidden;}
 })();
 </script>
 
+<style id="bk-css">
+.bk-ctl{display:flex; flex-wrap:wrap; gap:12px 20px; align-items:flex-end; margin:10px 0 8px;}
+.bk-ctl label{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;}
+.bk-ctl select,.bk-ctl input[type=text]{padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); font-size:13px;}
+.bk-ctl .ck{flex-direction:row; align-items:center; gap:6px;}
+.bk-chips{display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px;}
+.bk-chips .echip{font-size:12px;}
+.bk-scroll{max-height:72vh; overflow:auto; border:1px solid var(--line); border-radius:10px; background:var(--surface);}
+.bk-scroll table{width:max-content; min-width:100%; border:none; font-size:12.5px; border-collapse:collapse;}
+.bk-scroll th,.bk-scroll td{padding:7px 11px; white-space:nowrap; border-bottom:1px solid var(--line); text-align:left;}
+.bk-scroll th.num,.bk-scroll td.num{text-align:right;}
+.bk-scroll thead th{position:sticky; top:0; z-index:2; background:var(--surface-2); cursor:pointer; font-size:11px;}
+.bk-up{color:#1f8f4e; font-weight:600;} .bk-dn{color:#c0392b; font-weight:600;}
+.bk-new{display:inline-block; font-size:10px; font-weight:700; padding:2px 7px; border-radius:99px; color:#fff; background:#1f8f4e;}
+.bk-old{display:inline-block; font-size:10px; font-weight:700; padding:2px 7px; border-radius:99px; color:#fff; background:#64748b;}
+.bk-pat{display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; color:#fff; margin:1px 3px 1px 0;} .bk-pat.bull{background:#1f8f4e;} .bk-pat.bear{background:#c0392b;}
+</style>
 
+<script id="bk-js">
+(function(){
+  var UNI=[['stocks','Indian Stocks'],['india_etf','Indian ETFs'],['global_etf','Global ETFs']];
+  var cache={};
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function nf(v,d){return v==null||isNaN(v)?'–':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});}
+  function pc(v){return v==null?'–':'<span class="'+(v>=0?'bk-up':'bk-dn')+'">'+(v>0?'+':'')+nf(v,2)+'%</span>';}
+  function xs(v){return v==null?'–':nf(v,1)+'×';}
+  function vol(v){v=+v; return v>=1e7?nf(v/1e7,2)+' Cr':v>=1e5?nf(v/1e5,2)+' L':nf(v,0);}
+  function ago(d){return d===0?'<span class="bk-new">Today</span>':d===1?'<span class="bk-new">1 day ago</span>':'<span class="bk-old">'+d+' days ago</span>';}
+  // every tab: columns [label, key, align, value-for-sorting, html]. Rows are the scanner rows; r.a = the signal array.
+  var BASE=[['Symbol','s','',function(r){return r.s;},function(r){return '<b>'+esc(r.s)+'</b>';}],
+            ['Name','n','',function(r){return r.n;},function(r){return esc(r.n);}],
+            ['Group','g','',function(r){return r.g;},function(r){return esc(r.g);}],
+            ['Close','c','num',function(r){return r.c;},function(r){return nf(r.c,2);}],
+            ['Day %','ch','num',function(r){return r.ch;},function(r){return pc(r.ch);}]];
+  function sig(r,m){return m.get(r);}
+  var TABS={
+   hi:{mode:true,get:function(r,o){return o.mode==='365'?r.b:r.a;},cols:function(){return [
+     ['Broke out','d','',function(r,a){return a[0];},function(r,a){return ago(a[0]);}],
+     ['Prior 52W high','l','num',function(r,a){return a[1];},function(r,a){return nf(a[1],2);}],
+     ['% above at breakout','p','num',function(r,a){return a[2];},function(r,a){return pc(a[2]);}],
+     ['% above now','pn','num',function(r,a){return a[3];},function(r,a){return pc(a[3]);}],
+     ['Volume vs 20d avg','v','num',function(r,a){return a[4];},function(r,a){return xs(a[4]);}]];}},
+   ath:{get:function(r){return r.a;},cols:function(){return [
+     ['Broke out','d','',function(r,a){return a[0];},function(r,a){return ago(a[0]);}],
+     ['Prior ATH','l','num',function(r,a){return a[1];},function(r,a){return nf(a[1],2);}],
+     ['% above at breakout','p','num',function(r,a){return a[2];},function(r,a){return pc(a[2]);}],
+     ['% above now','pn','num',function(r,a){return a[3];},function(r,a){return pc(a[3]);}],
+     ['Volume vs 20d avg','v','num',function(r,a){return a[4];},function(r,a){return xs(a[4]);}],
+     ['Previous ATH on','pd','',function(r,a){return a[6];},function(r,a){return esc(a[6]);}],
+     ['Years since','y','num',function(r,a){return a[7];},function(r,a){return nf(a[7],1);}]];}},
+   bb:{squeeze:true,get:function(r){return r.a;},cols:function(){return [
+     ['Broke out','d','',function(r,a){return a[0];},function(r,a){return ago(a[0]);}],
+     ['Upper band','l','num',function(r,a){return a[1];},function(r,a){return nf(a[1],2);}],
+     ['% above band','p','num',function(r,a){return a[2];},function(r,a){return pc(a[2]);}],
+     ['% vs band now','pn','num',function(r,a){return a[3];},function(r,a){return pc(a[3]);}],
+     ['%B','pb','num',function(r,a){return a[6];},function(r,a){return nf(a[6],2);}],
+     ['Band width before','bw','num',function(r,a){return a[7];},function(r,a){return a[7]==null?'–':nf(a[7],1)+'%';}],
+     ['After squeeze','sq','',function(r,a){return a[8];},function(r,a){return a[8]?'<span class="bk-new">Yes</span>':'–';}],
+     ['Volume vs 20d avg','v','num',function(r,a){return a[4];},function(r,a){return xs(a[4]);}]];}},
+   volbo:{upOnly:true,get:function(r){return r.a;},cols:function(){return [
+     ['Broke out','d','',function(r,a){return a[0];},function(r,a){return ago(a[0]);}],
+     ['Volume','vo','num',function(r,a){return a[1];},function(r,a){return vol(a[1]);}],
+     ['vs 20d avg','v','num',function(r,a){return a[2];},function(r,a){return xs(a[2]);}],
+     ['vs 60d max','m','num',function(r,a){return a[3];},function(r,a){return xs(a[3]);}],
+     ['Price that day','pr','num',function(r,a){return a[4];},function(r,a){return pc(a[4]);}],
+     ['Since then','sn','num',function(r,a){return a[6];},function(r,a){return pc(a[6]);}]];}}
+  };
+  var PATS=null;
+
+  function load(uid,cb){
+    if(cache[uid]){cb(cache[uid]);return;}
+    fetch('data/breakouts_'+uid+'.json?v='+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){cache[uid]=d;cb(d);}).catch(function(){cb(null);});
+  }
+  function init(root){
+    var key=root.dataset.bk, T=TABS[key]||{}, isC=key==='candle';
+    var ctl=root.querySelector('.bk-ctl'), info=root.querySelector('.bk-info'), chips=root.querySelector('.bk-chips'),
+        thead=root.querySelector('thead'), tbody=root.querySelector('tbody');
+    var st={uid:'stocks',days:'10',q:'',mode:'252',sq:false,up:false,bias:'bullish',nc:'0',pats:{},sort:null,dir:-1};
+    var h='<label>Universe<select data-f="uid">'+UNI.map(function(u){return '<option value="'+u[0]+'">'+u[1]+'</option>';}).join('')+'</select></label>';
+    if(isC){
+      h+='<label>View<select data-f="bias"><option value="bullish">Bullish</option><option value="bearish">Bearish</option></select></label>'+
+         '<label>Candles<select data-f="nc"><option value="0">All</option><option value="1">Single</option><option value="2">Double</option><option value="3">Triple</option></select></label>'+
+         '<label>Pattern formed<select data-f="days"><option value="1">Today</option><option value="2">Last 2 days</option><option value="3">Last 3 days</option><option value="5" selected>Last 5 days</option></select></label>';
+      st.days='5';
+    } else {
+      h+='<label>Breakout within<select data-f="days"><option value="1">Today</option><option value="2">Last 2 days</option><option value="3">Last 3 days</option><option value="5">Last 5 days</option><option value="10" selected>Last 10 days</option></select></label>';
+    }
+    if(T.mode) h+='<label>52-week measured as<select data-f="mode"><option value="252">252 trading days</option><option value="365">365 trading days (Chartink)</option></select></label>';
+    if(T.squeeze) h+='<label class="ck"><input type="checkbox" data-f="sq"> Only after a squeeze</label>';
+    if(T.upOnly) h+='<label class="ck"><input type="checkbox" data-f="up"> Only price-up days</label>';
+    h+='<label>Search<input type="text" data-f="q" placeholder="symbol or name"></label>';
+    ctl.innerHTML=h;
+    ctl.addEventListener('input',function(e){var f=e.target.dataset.f; if(!f)return; st[f]=e.target.type==='checkbox'?e.target.checked:e.target.value; if(f==='uid'||f==='bias'||f==='nc')st.pats={}; draw();});
+    ctl.addEventListener('change',function(e){var f=e.target.dataset.f; if(f==='uid')draw(true);});
+    function msg(t){info.textContent=t; thead.innerHTML=''; tbody.innerHTML=''; chips.innerHTML='';}
+    function draw(reload){
+      load(st.uid,function(d){
+        if(!d){msg('No data yet for this universe. Run the "Update Breakout Scans" workflow in GitHub Actions (Actions tab).');return;}
+        var D=+st.days, q=st.q.trim().toLowerCase(), rows=[], cols, nm='';
+        var head='Data as of '+d.asof+' · '+d.scanned+' of '+d.universe+' scanned';
+        if(isC){
+          PATS=d.patterns; var byId={}; d.patterns.forEach(function(p){byId[p.id]=p;});
+          var list=d.patterns.filter(function(p){return p.bias===st.bias&&(st.nc==='0'||p.n==+st.nc);});
+          var cnt={}; d.candle.forEach(function(r){r.p.forEach(function(x){if(x[1]<D){cnt[x[0]]=(cnt[x[0]]||0)+1;}});});
+          chips.innerHTML=list.map(function(p){return '<button type="button" class="echip" aria-pressed="'+(st.pats[p.id]?'true':'false')+'" data-p="'+p.id+'">'+esc(p.name)+' ('+(cnt[p.id]||0)+')</button>';}).join('');
+          var sel=Object.keys(st.pats).filter(function(k){return st.pats[k];}).map(Number);
+          d.candle.forEach(function(r){
+            var m=r.p.filter(function(x){var p=byId[x[0]]; return x[1]<D&&p.bias===st.bias&&(st.nc==='0'||p.n==+st.nc)&&(!sel.length||sel.indexOf(x[0])>=0);});
+            if(!m.length)return; if(q&&(r.s+' '+r.n).toLowerCase().indexOf(q)<0)return;
+            rows.push({r:r,m:m,a:[Math.min.apply(null,m.map(function(x){return x[1];}))],np:m.length});
+          });
+          cols=BASE.map(function(c){return [c[0],c[1],c[2],function(o){return c[3](o.r);},function(o){return c[4](o.r);}];}).concat([
+            ['Pattern formed','d','',function(o){return o.a[0];},function(o){return ago(o.a[0]);}],
+            ['Patterns','pt','',function(o){return o.np;},function(o){return o.m.map(function(x){var p=byId[x[0]];return '<span class="bk-pat '+(p.bias==='bullish'?'bull':'bear')+'">'+esc(p.name)+(x[1]?' · '+x[1]+'d':'')+'</span>';}).join('');}]]);
+          nm=' · '+rows.length+' stocks/ETFs with '+st.bias+' patterns';
+        } else {
+          chips.innerHTML='';
+          d[key==='volbo'?'vol':key].forEach(function(r){
+            var a=T.get(r,st); if(!a)return; if(a[0]>=D)return;
+            if(q&&(r.s+' '+r.n).toLowerCase().indexOf(q)<0)return;
+            if(T.squeeze&&st.sq&&!a[8])return; if(T.upOnly&&st.up&&!a[5])return;
+            rows.push({r:r,a:a});
+          });
+          cols=BASE.map(function(c){return [c[0],c[1],c[2],function(o){return c[3](o.r);},function(o){return c[4](o.r);}];}).concat(T.cols().map(function(c){return [c[0],c[1],c[2],function(o){return c[3](o.r,o.a);},function(o){return c[4](o.r,o.a);}];}));
+          nm=' · '+rows.length+' breakouts';
+        }
+        var sc=st.sort; if(sc==null){ sc=cols.findIndex(function(c){return c[1]==='d';}); st.sort=sc; st.dir=1; }
+        rows.sort(function(x,y){var a=cols[sc][3](x),b=cols[sc][3](y); if(a==null)return 1; if(b==null)return -1; return (typeof a==='string'?a.localeCompare(b):a-b)*st.dir;});
+        info.textContent=head+nm;
+        thead.innerHTML='<tr>'+cols.map(function(c,i){return '<th class="'+c[2]+'" data-c="'+i+'">'+c[0]+(i===sc?(st.dir>0?' ▲':' ▼'):'')+'</th>';}).join('')+'</tr>';
+        tbody.innerHTML=rows.length?rows.slice(0,1500).map(function(o){return '<tr>'+cols.map(function(c){return '<td class="'+c[2]+'">'+c[4](o)+'</td>';}).join('')+'</tr>';}).join(''):'<tr><td colspan="'+cols.length+'" class="gl-msg">Nothing found for these filters.</td></tr>';
+        thead._cols=cols;
+      });
+    }
+    thead.addEventListener('click',function(e){var th=e.target.closest('th'); if(!th)return; var i=+th.dataset.c; if(st.sort===i)st.dir=-st.dir; else{st.sort=i; st.dir=thead._cols[i][2]==='num'?-1:1;} draw();});
+    chips.addEventListener('click',function(e){var b=e.target.closest('button'); if(!b)return; var p=b.dataset.p; st.pats[p]=!st.pats[p]; draw();});
+    root._draw=draw; draw();
+  }
+  document.querySelectorAll('.bk').forEach(function(root){
+    var pnl=root.closest('section'), done=false;
+    function go(){ if(!done){done=true; init(root);} }
+    new MutationObserver(function(){ if(pnl.classList.contains('active')) go(); }).observe(pnl,{attributes:true,attributeFilter:['class']});
+  });
+})();
+</script>
