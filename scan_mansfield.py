@@ -31,6 +31,17 @@ UNIVERSES = B.UNIVERSES
 # To use the S&P 500 for global ETFs (Weinstein's own choice) change the next line to:  BENCH_OVERRIDE = {"global_etf": ("^GSPC", "S&P 500")}
 BENCH_OVERRIDE = {}
 
+# TradingView charts use prices that are NOT adjusted for dividends (only for splits). Yahoo's default "adjusted" closes lower every old price by the dividends paid
+# since, which shifts the 52 / 200-bar average of the ratio and so the Mansfield value. To match TradingView the prices are downloaded unadjusted here.
+# Set the environment variable MRS_ADJUSTED=1 to go back to dividend-adjusted prices.
+if os.environ.get("MRS_ADJUSTED", "0") != "1" and G.yf is not None:
+    _orig_download = G.yf.download
+
+    def _unadjusted(*a, **k):
+        k["auto_adjust"] = False
+        return _orig_download(*a, **k)
+    G.yf.download = _unadjusted
+
 TF = {
     "W": dict(n=52, stage=30, k=4, lens=(13, 26, 52, 104, 156), base=26, voln=10),
     "D": dict(n=200, stage=150, k=20, lens=(63, 126, 252, 504, 756), base=130, voln=50),
