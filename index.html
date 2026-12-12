@@ -450,6 +450,8 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     <button class="echip" aria-pressed="false" data-index="midcap150">Nifty Midcap 150</button>
     <button class="echip" aria-pressed="false" data-index="smallcap250">Nifty Smallcap 250</button>
     <button class="echip" aria-pressed="false" data-index="sp500">S&amp;P 500</button>
+    <button class="echip" aria-pressed="false" data-index="nasdaq100">Nasdaq 100</button>
+    <button class="echip" aria-pressed="false" data-index="nasdaqcomp">Nasdaq Composite</button>
   </div>
 
   <div class="tilerow" id="breadth-tiles" style="margin-bottom:20px;"></div>
@@ -1618,10 +1620,10 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   // The four Nifty indices are computed server-side by fetch_live_data.py; the S&P 500's
   // breadth is computed separately by scripts/fetch_sp500_breadth.py (its own 500-stock
   // constituent universe, pulled from Wikipedia's current S&P 500 list).
-  var PRICE = {nifty50:null, nifty500:null, midcap150:null, smallcap250:null, sp500:null}; // [["YYYY-MM-DD", price], ...]
-  var PCT = {nifty50:[], nifty500:BREADTH, midcap150:[], smallcap250:BREADTH_SC250, sp500:[]}; // [["YYYY-MM-DD", pct], ...]
-  var EXTRA = {nifty50:null, nifty500:null, midcap150:null, smallcap250:null, sp500:null}; // {dates,newHighs,newLows,netHL}
-  window.__breadthLive = {nifty50:false, nifty500:false, midcap150:false, smallcap250:false, sp500:false};
+  var PRICE = {nifty50:null, nifty500:null, midcap150:null, smallcap250:null, sp500:null, nasdaq100:null, nasdaqcomp:null}; // [["YYYY-MM-DD", price], ...]
+  var PCT = {nifty50:[], nifty500:BREADTH, midcap150:[], smallcap250:BREADTH_SC250, sp500:[], nasdaq100:[], nasdaqcomp:[]}; // [["YYYY-MM-DD", pct], ...]
+  var EXTRA = {nifty50:null, nifty500:null, midcap150:null, smallcap250:null, sp500:null, nasdaq100:null, nasdaqcomp:null}; // {dates,newHighs,newLows,netHL}
+  window.__breadthLive = {nifty50:false, nifty500:false, midcap150:false, smallcap250:false, sp500:false, nasdaq100:false, nasdaqcomp:false};
   var breadthActiveIndex = 'nifty500';      // 'nifty50' | 'nifty500' | 'midcap150' | 'smallcap250'
   var breadthActiveIndicator = 'cotNet';    // 'pctSma' | 'netHL' | 'newHighs' | 'newLows'
   var INDEX_META = {
@@ -1629,7 +1631,9 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     nifty500: {name:'Nifty 500', ticker:'^CRSLDX'},
     midcap150: {name:'Nifty Midcap 150', ticker:'NIFTYMIDCAP150.NS'},
     smallcap250: {name:'Nifty Smallcap 250', ticker:'NIFTYSMLCAP250.NS'},
-    sp500: {name:'S&P 500', ticker:'^GSPC'}
+    sp500: {name:'S&P 500', ticker:'^GSPC'},
+    nasdaq100: {name:'Nasdaq 100', ticker:'^NDX'},
+    nasdaqcomp: {name:'Nasdaq Composite', ticker:'^IXIC'}
   };
   var INDICATOR_META = {
     pctSma: {label:'Stocks &gt; 200 SMA (%)', short:'% &gt; 200 SMA', color:'--warn', unit:'pct', fill:true,
@@ -1959,7 +1963,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
         srcEl.textContent = 'no data yet';
       }
     }
-    if(srcEl && ind.ad && !adData(breadthActiveIndex)){ srcEl.textContent = 'NET AD LINE not built yet for '+meta.name+' — run the "Update COT Breadth" action'; }
+    if(srcEl && ind.ad && !adData(breadthActiveIndex)){ srcEl.textContent = 'NET AD LINE not built yet for '+meta.name+' — run the '+(isNq(breadthActiveIndex)?'"Update Nasdaq Breadth"':'"Update COT Breadth"')+' action'; }
     var dot = document.getElementById('np-dot'), label = document.getElementById('np-source-label');
     if(price && price.length){
       dot.classList.add('live');
@@ -2006,31 +2010,34 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   // ---- Dow Theory (COT) breadth: per index, per day, how many stocks are in an uptrend / downtrend ----
   // data/cot_breadth.json is written by scan_cot_breadth.py (GitHub Action "Update COT Breadth").
   var COT = null;
+  var NQ = null;   // data/cot_breadth_nasdaq.json: Nasdaq 100 / Nasdaq Composite COT + AD line, on the US trading calendar (written by scan_nasdaq_breadth.py)
+  function isNq(key){ return key==='nasdaq100' || key==='nasdaqcomp'; }
+  function calOf(key){ var src = isNq(key) ? NQ : COT; return src && src.dates ? src.dates : null; }
   function cotSwing(){ var e=document.getElementById('cot-swing'); return e ? e.value : '5'; }
-  function cotIdx(key){ return COT && COT.indices && COT.indices[key] ? COT.indices[key]['s'+cotSwing()] : null; }
+  function cotIdx(key){ var src = isNq(key) ? NQ : COT; return src && src.indices && src.indices[key] ? src.indices[key]['s'+cotSwing()] : null; }
   function cotDayAt(key, i){
     var s = cotIdx(key); if(!s) return null;
     var up=s.up[i], dn=s.dn[i], tot=up+dn;
-    return {date:COT.dates[i], up:up, dn:dn, tot:tot, pctUp: tot ? up/tot*100 : 0, bu:s.bu[i], be:s.be[i]};
+    return {date:calOf(key)[i], up:up, dn:dn, tot:tot, pctUp: tot ? up/tot*100 : 0, bu:s.bu[i], be:s.be[i]};
   }
   function cotDay(key, date){
-    if(!COT) return null;
-    var i = COT.dates.indexOf(date);
+    var cal = calOf(key); if(!cal) return null;
+    var i = cal.indexOf(date);
     return i<0 ? null : cotDayAt(key, i);
   }
   function cotSeries(){
-    var s = cotIdx(breadthActiveIndex); if(!s) return null;
+    var s = cotIdx(breadthActiveIndex), cal = calOf(breadthActiveIndex); if(!s||!cal) return null;
     var mode = breadthActiveIndicator, out = [], i, up, dn, tot;
-    for(i=0;i<COT.dates.length;i++){
+    for(i=0;i<cal.length;i++){
       up=s.up[i]; dn=s.dn[i]; tot=up+dn;
       if(!tot) continue;
-      out.push([COT.dates[i], mode==='cotPct' ? up/tot*100 : mode==='cotBull' ? up : mode==='cotBear' ? dn : up-dn]);
+      out.push([cal[i], mode==='cotPct' ? up/tot*100 : mode==='cotBull' ? up : mode==='cotBear' ? dn : up-dn]);
     }
     return out;
   }
   function cotTiles(){
-    if(!COT) return [];
-    var n = COT.dates.length-1, c = cotDayAt(breadthActiveIndex, n);
+    var cal = calOf(breadthActiveIndex); if(!cal) return [];
+    var n = cal.length-1, c = cotDayAt(breadthActiveIndex, n);
     if(!c || !c.tot) return [];
     return [
       ['Dow COT — Bullish / Bearish', c.up+' / '+c.dn, c.pctUp.toFixed(1)+'% / '+(100-c.pctUp).toFixed(1)+'% of '+c.tot+' · '+c.date, c.pctUp-50],
@@ -2039,6 +2046,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   }
   // ---- NET AD LINE: advances minus declines per day (scan_cot_breadth.py writes it into data/cot_breadth.json) ----
   function adData(key){
+    if(isNq(key)){ var q = NQ && NQ.indices && NQ.indices[key]; return q && q.ad ? {dates:NQ.dates, adv:q.ad.adv, dec:q.ad.dec, net:q.ad.net} : null; }
     if(!COT) return null;
     if(key==='sp500'){ var sp = COT.sp500_ad; return sp && sp.dates && sp.dates.length ? sp : null; }
     var e = COT.indices && COT.indices[key];
@@ -2138,8 +2146,8 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   // backfill (already loaded into PCT.nifty500 above) — the other three start empty until the
   // first successful workflow run. All 4 indices' new-highs/new-lows/net-HL series live
   // together in one breadth-extra.json (keyed by index) since they're computed in one pass.
-  var PCT_FILES = {nifty50:'breadth-history-nifty50.json', nifty500:'breadth-history.json', midcap150:'breadth-history-midcap150.json', smallcap250:'breadth-history-sc250.json', sp500:'breadth-history-sp500.json'};
-  var PRICE_FILES = {nifty50:'nifty50-price.json', nifty500:'nifty500-price.json', midcap150:'niftymidcap150-price.json', smallcap250:'niftysc250-price.json', sp500:'sp500-price.json'};
+  var PCT_FILES = {nifty50:'breadth-history-nifty50.json', nifty500:'breadth-history.json', midcap150:'breadth-history-midcap150.json', smallcap250:'breadth-history-sc250.json', sp500:'breadth-history-sp500.json', nasdaq100:'breadth-history-nasdaq100.json', nasdaqcomp:'breadth-history-nasdaqcomp.json'};
+  var PRICE_FILES = {nifty50:'nifty50-price.json', nifty500:'nifty500-price.json', midcap150:'niftymidcap150-price.json', smallcap250:'niftysc250-price.json', sp500:'sp500-price.json', nasdaq100:'nasdaq100-price.json', nasdaqcomp:'nasdaqcomp-price.json'};
   Object.keys(PCT_FILES).forEach(function(key){
     liveFetch(PCT_FILES[key]).then(function(r){
       if(!r.ok) throw new Error('HTTP '+r.status);
@@ -2177,6 +2185,14 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
       if(window.__breadthDrawn) drawBreadth();
     }
   }).catch(function(){ /* keep the empty state until live data connects */ });
+  // Nasdaq 100 / Nasdaq Composite: new highs / lows and the COT + AD line come from their own files (scan_nasdaq_breadth.py)
+  liveFetch('breadth-extra-nasdaq.json').then(function(r){ return r.json(); }).then(function(data){
+    Object.keys(data||{}).forEach(function(key){ if(data[key] && data[key].dates && data[key].dates.length) EXTRA[key] = data[key]; });
+    if(window.__breadthDrawn) drawBreadth();
+  }).catch(function(){});
+  fetch('data/cot_breadth_nasdaq.json?'+Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){
+    NQ = j; if(window.__breadthDrawn) drawBreadth();
+  }).catch(function(){});
 })();
 </script>
 
