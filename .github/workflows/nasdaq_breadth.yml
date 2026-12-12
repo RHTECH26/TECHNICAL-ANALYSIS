@@ -29,9 +29,11 @@ jobs:
           git config user.name  "github-actions"
           git config user.email "actions@github.com"
           mkdir -p /tmp/keep
-          cp -f data/nasdaq100-price.json data/nasdaqcomp-price.json data/breadth-history-nasdaq100.json data/breadth-history-nasdaqcomp.json data/breadth-extra-nasdaq.json data/cot_breadth_nasdaq.json /tmp/keep/ || exit 0
-          F="data/nasdaq100-price.json data/nasdaqcomp-price.json data/breadth-history-nasdaq100.json data/breadth-history-nasdaqcomp.json data/breadth-extra-nasdaq.json data/cot_breadth_nasdaq.json"
-          git add $F
+          F="nasdaq100-price.json nasdaqcomp-price.json breadth-history-nasdaq100.json breadth-history-nasdaqcomp.json breadth-extra-nasdaq.json cot_breadth_nasdaq.json"
+          for f in $F; do [ -f data/$f ] && cp -f data/$f /tmp/keep/; done
+          ls /tmp/keep/*.json >/dev/null 2>&1 || exit 0
+          add() { for f in $F; do [ -f data/$f ] && git add data/$f; done; }
+          add
           git diff --staged --quiet || git commit -q -m "Update Nasdaq breadth"
           for attempt in 1 2 3 4 5; do
             git push && break
@@ -39,7 +41,7 @@ jobs:
             git fetch -q origin main
             git reset -q --hard origin/main
             cp -f /tmp/keep/*.json data/
-            git add $F
+            add
             git diff --staged --quiet || git commit -q -m "Update Nasdaq breadth"
             sleep 5
           done
