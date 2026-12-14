@@ -532,6 +532,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="mr" data-panel="mr">Mean Reversion</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="st" data-panel="st">Supertrend</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="candle" data-panel="candle">Candlestick</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-sub="pat" data-panel="pat">Chart Patterns</button>
   </div>
 
 <section class="subpanel active" id="panel-cot">
@@ -854,6 +855,11 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 <section class="subpanel" id="panel-mr"><div class="card bk" data-bk="mr"><h4>Mean Reversion</h4><div class="gl-msg">How far the close is stretched from its moving average. Above = overbought, below = oversold.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
 <section class="subpanel" id="panel-st"><div class="card bk" data-bk="st"><h4>Supertrend (10, 3)</h4><div class="gl-msg">Bullish = price above the Supertrend line, bearish = below. Pick the trend and how recently it flipped.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
 <section class="subpanel" id="panel-candle"><div class="card bk" data-bk="candle"><h4>Candlestick Scanner</h4><div class="gl-msg">Single, double and triple candle patterns on the latest 5 days.</div><div class="bk-ctl"></div><div class="bk-info gl-msg"></div><div class="bk-chips"></div><div class="gv-scroll bk-scroll"><table><thead></thead><tbody></tbody></table></div></div></section>
+
+<section class="subpanel" id="panel-pat"><div class="card" id="pat-root"><h4>Chart Patterns</h4>
+  <div class="gl-msg">Bullish and bearish patterns on the daily or weekly chart. A breakout is the first close beyond the pattern's trigger line (neckline, resistance, support or trend line).</div>
+  <div class="bk-ctl" id="pat-ctl"></div><div class="bk-info gl-msg" id="pat-info"></div><div class="bk-chips" id="pat-chips"></div>
+  <div class="gv-scroll bk-scroll"><table><thead id="pat-head"></thead><tbody id="pat-body"></tbody></table></div></div></section>
 </section>
 <!-- ================= RELATIVE STRENGTH ================= -->
 <section class="panel" id="panel-rs">
@@ -1083,7 +1089,6 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   <div class="rs-subpanel" id="rs-sub-ms">
     <div class="card ms" id="ms-root">
       <h4>Mansfield Relative Strength (Weinstein)</h4>
-      <div class="gl-msg">MRS = (Close ÷ Benchmark ÷ its 52-week average − 1) × 100. Above zero = stronger than its own normal relationship with the benchmark. Weekly uses 52 weeks and the 30-week MA, Daily uses 200 days and the 150-day MA.</div>
       <div class="bk-ctl" id="ms-ctl"></div>
       <div class="bk-info gl-msg" id="ms-info"></div>
       <div class="gv-scroll bk-scroll"><table><thead id="ms-head"></thead><tbody id="ms-body"></tbody></table></div>
@@ -6521,5 +6526,121 @@ html[data-locked="1"]{overflow:hidden;}
   buildCtl();
   function start(){ if(!started){started=true; draw();} }
   document.querySelectorAll('.rs-subnav button[data-rsub="ms"]').forEach(function(b){b.addEventListener('click',start);});
+})();
+</script>
+
+<script id="pat-js">
+(function(){
+  var UNI=[['stocks','Indian Stocks'],['india_etf','Indian ETFs'],['global_etf','Global ETFs']];
+  var cache={}, GROUPS=undefined, gsets={}, started=false;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function nf(v,d){return v==null||isNaN(v)?'–':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});}
+  function pc(v){return v==null?'–':'<span class="'+(v>=0?'bk-up':'bk-dn')+'">'+(v>0?'+':'')+nf(v,2)+'%</span>';}
+  function $(id){return document.getElementById(id);}
+  function opts(first,list){return '<option value="">'+first+'</option>'+list.map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>';}).join('');}
+  function mk(g){return String(g||'').split('|')[0];}
+  function ck(g){var p=String(g||'').split('|'); return p.length>1?p[1]:p[0];}
+  function loadJ(u,cb){fetch(u+'?v='+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json();}).then(cb).catch(function(){cb(null);});}
+  function loadGroups(cb){ if(GROUPS!==undefined){cb(GROUPS);return;} loadJ('data/rs_groups.json',function(j){GROUPS=j&&j.groups?j:null;cb(GROUPS);}); }
+  function gset(id){ if(!id||!GROUPS)return null; if(!gsets[id]){var g=GROUPS.groups.filter(function(x){return x.id===id;})[0]; gsets[id]=g?new Set(g.symbols):null;} return gsets[id]; }
+  var st={uid:'stocks',tf:'D',bias:'bullish',status:'brk',days:'20',gi:'',gs:'',q:'',pats:{},sort:null,dir:1,_fu:null};
+  var ctl=$('pat-ctl'), info=$('pat-info'), chips=$('pat-chips'), thead=$('pat-head'), tbody=$('pat-body');
+  function unit(){return st.tf==='W'?'week':'day';}
+  function buildCtl(){
+    var u=unit(), dopts=[1,2,3,5,10,15,20].map(function(v){return '<option value="'+v+'"'+(String(v)===st.days?' selected':'')+'>'+(v===1?'Today':'Last '+v+' '+u+'s')+'</option>';}).join('');
+    ctl.innerHTML='<label>Universe<select data-f="uid">'+UNI.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===st.uid?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></label>'+
+      '<label class="bk-gi"><span class="bk-gil">Index</span><select data-f="gi"></select></label><label class="bk-gs"><span class="bk-gsl">Sector / theme</span><select data-f="gs"></select></label>'+
+      '<label>Time frame<select data-f="tf"><option value="D"'+(st.tf==='D'?' selected':'')+'>1D (daily chart)</option><option value="W"'+(st.tf==='W'?' selected':'')+'>1W (weekly chart)</option></select></label>'+
+      '<label>View<select data-f="bias"><option value="bullish"'+(st.bias==='bullish'?' selected':'')+'>Bullish patterns</option><option value="bearish"'+(st.bias==='bearish'?' selected':'')+'>Bearish patterns</option></select></label>'+
+      '<label>Show<select data-f="status"><option value="brk"'+(st.status==='brk'?' selected':'')+'>Breakouts</option><option value="pend"'+(st.status==='pend'?' selected':'')+'>Forming – near breakout</option><option value="all"'+(st.status==='all'?' selected':'')+'>Both</option></select></label>'+
+      '<label>Breakout within<select data-f="days">'+dopts+'</select></label>'+
+      '<label>Search<input type="text" data-f="q" placeholder="symbol or name" value="'+esc(st.q)+'"></label>';
+    st._fu=null;
+  }
+  function fillGroups(d){
+    var gi=ctl.querySelector('[data-f=gi]'), gs=ctl.querySelector('[data-f=gs]'), L1=ctl.querySelector('.bk-gil'), L2=ctl.querySelector('.bk-gsl'), W1=ctl.querySelector('.bk-gi');
+    if(st.uid==='stocks'){
+      L1.textContent='Index'; L2.textContent='Sector / theme'; W1.style.display='';
+      var gl=GROUPS&&GROUPS.groups?GROUPS.groups:[];
+      gi.innerHTML=opts('All NSE stocks',gl.filter(function(x){return x.kind==='index';}).map(function(x){return [x.id,x.label+' ('+x.n+')'];}));
+      gs.innerHTML=opts('All sectors & themes',gl.filter(function(x){return x.kind==='sector';}).sort(function(a,b){return a.label.localeCompare(b.label);}).map(function(x){return [x.id,x.label+' ('+x.n+')'];}));
+    } else {
+      var c1={},c2={}; d[st.tf].concat(d[st.tf==='D'?'W':'D']).forEach(function(r){var m=st.uid==='global_etf'?mk(r.g):'', c=st.uid==='global_etf'?ck(r.g):r.g; if(m)c1[m]=1; if(c)c2[c]=1;});
+      var lst=function(o){return Object.keys(o).sort().map(function(v){return [v,v];});};
+      L1.textContent='Market'; L2.textContent='Category'; W1.style.display=st.uid==='global_etf'?'':'none';
+      gi.innerHTML=opts('All markets',lst(c1)); gs.innerHTML=opts('All categories',lst(c2));
+    }
+    gi.value=st.gi; gs.value=st.gs;
+  }
+  function keep(r){
+    if(!st.gi&&!st.gs)return true;
+    if(st.uid==='stocks'){var a=gset(st.gi), b=gset(st.gs); return (!a||a.has(r.s))&&(!b||b.has(r.s));}
+    var m=st.uid==='global_etf'?mk(r.g):'', c=st.uid==='global_etf'?ck(r.g):r.g;
+    return (!st.gi||m===st.gi)&&(!st.gs||c===st.gs);
+  }
+  function msg(t){info.textContent=t; thead.innerHTML=''; tbody.innerHTML=''; chips.innerHTML='';}
+  function draw(){
+    loadGroups(function(){
+      var go=function(d){
+        if(!d){msg('No data yet for this universe. Run the "Update Chart Patterns" workflow in GitHub Actions (Actions tab).');return;}
+        if(st._fu!==st.uid){fillGroups(d); st._fu=st.uid;}
+        if(st.uid==='stocks'&&!GROUPS&&(st.gi||st.gs)){st.gi='';st.gs='';}
+        var D=+st.days, q=st.q.trim().toLowerCase(), byId={}, T=st.tf, U=unit();
+        d.patterns.forEach(function(p){byId[p.id]=p;});
+        var cand=[], cnt={};
+        (d[T]||[]).forEach(function(r){
+          if(!keep(r))return; if(q&&(r.s+' '+r.n).toLowerCase().indexOf(q)<0)return;
+          r.p.forEach(function(x){
+            var p=byId[x[0]]; if(!p||p.bias!==st.bias)return;
+            var pend=x[1]<0;
+            if(st.status==='brk'&&pend)return; if(st.status==='pend'&&!pend)return;
+            if(!pend&&x[1]>=D)return;
+            cnt[x[0]]=(cnt[x[0]]||0)+1; cand.push({r:r,x:x,p:p});
+          });
+        });
+        var list=d.patterns.filter(function(p){return p.bias===st.bias;});
+        chips.innerHTML=list.map(function(p){return '<button type="button" class="echip" aria-pressed="'+(st.pats[p.id]?'true':'false')+'" data-p="'+p.id+'">'+esc(p.name)+' ('+(cnt[p.id]||0)+')</button>';}).join('');
+        var sel=Object.keys(st.pats).filter(function(k){return st.pats[k];}).map(Number);
+        var rows=cand.filter(function(o){return !sel.length||sel.indexOf(o.x[0])>=0;});
+        var good=st.bias==='bullish';
+        var cols=[
+          ['Symbol','s','',function(o){return o.r.s;},function(o){return '<b>'+esc(o.r.s)+'</b>';}],
+          ['Name','n','',function(o){return o.r.n;},function(o){return esc(o.r.n);}],
+          ['Group','g','',function(o){return o.r.g;},function(o){return esc(String(o.r.g||'').replace('|',' · '));}],
+          ['Close','c','num',function(o){return o.r.c;},function(o){return nf(o.r.c,2);}],
+          ['Day %','ch','num',function(o){return o.r.ch;},function(o){return pc(o.r.ch);}],
+          ['Pattern','pt','',function(o){return o.p.name;},function(o){return '<span class="bk-pat '+(good?'bull':'bear')+'">'+esc(o.p.name)+'</span>';}],
+          ['Status','b','num',function(o){return o.x[1]<0?-1:o.x[1];},function(o){return o.x[1]<0?'<span class="bk-old" style="background:#b7791f">Forming</span>':(o.x[1]===0?'<span class="bk-new">This '+U+'</span>':o.x[1]===1?'<span class="bk-new">1 '+U+' ago</span>':'<span class="bk-old">'+o.x[1]+' '+U+'s ago</span>');}],
+          [good?'Breakout above':'Breakdown below','tr','num',function(o){return o.x[2];},function(o){return nf(o.x[2],2);}],
+          ['Close vs trigger','di','num',function(o){return o.x[3];},function(o){return pc(o.x[3]);}],
+          ['Move since breakout','mv','num',function(o){return o.x[6];},function(o){return pc(o.x[6]);}],
+          ['Pattern height','ht','num',function(o){return o.x[4];},function(o){return o.x[4]==null?'–':nf(o.x[4],1)+'%';}],
+          ['Duration ('+U+'s)','du','num',function(o){return o.x[5];},function(o){return o.x[5];}],
+          ['Target','tg','num',function(o){return o.x[7];},function(o){return nf(o.x[7],2);}],
+          ['Target vs close','tp','num',function(o){return o.x[7]==null||!o.r.c?null:(o.x[7]/o.r.c-1)*100;},function(o){return o.x[7]==null||!o.r.c?'–':pc((o.x[7]/o.r.c-1)*100);}]
+        ];
+        var sc=cols.findIndex(function(c){return c[1]===st.sort;}); if(sc<0){sc=cols.findIndex(function(c){return c[1]==='b';}); st.sort='b'; st.dir=1;}
+        rows.sort(function(x,y){var a=cols[sc][3](x),b=cols[sc][3](y); if(sc===cols.findIndex(function(c){return c[1]==='b';})){a=a<0?999:a;b=b<0?999:b;} if(a==null)return 1; if(b==null)return -1; return (typeof a==='string'?a.localeCompare(b):a-b)*st.dir;});
+        info.textContent='Data as of '+d.asof+' · '+d.scanned+' of '+d.universe+' scanned · '+rows.length+' '+(st.bias)+' pattern'+(rows.length===1?'':'s')+' found';
+        thead.innerHTML='<tr>'+cols.map(function(c,i){return '<th class="'+c[2]+'" data-k="'+c[1]+'">'+c[0]+(i===sc?(st.dir>0?' ▲':' ▼'):'')+'</th>';}).join('')+'</tr>';
+        tbody.innerHTML=rows.length?rows.slice(0,1500).map(function(o){return '<tr>'+cols.map(function(c){return '<td class="'+c[2]+'">'+c[4](o)+'</td>';}).join('')+'</tr>';}).join(''):'<tr><td colspan="'+cols.length+'" class="gl-msg">Nothing found for these filters.</td></tr>';
+      };
+      if(cache[st.uid]){go(cache[st.uid]);return;}
+      loadJ('data/patterns_'+st.uid+'.json',function(d){ if(d)cache[st.uid]=d; go(d); });
+    });
+  }
+  ctl.addEventListener('input',function(e){
+    var f=e.target.dataset.f; if(!f)return; st[f]=e.target.value;
+    if(f==='uid'){st.gi='';st.gs='';st.pats={};}
+    if(f==='bias'){st.pats={};}
+    if(f==='tf'){buildCtl();}
+    if(f!=='q')st.sort=null;
+    draw();
+  });
+  chips.addEventListener('click',function(e){var b=e.target.closest('button'); if(!b)return; var p=b.dataset.p; st.pats[p]=!st.pats[p]; draw();});
+  thead.addEventListener('click',function(e){var th=e.target.closest('th'); if(!th)return; var k=th.dataset.k; if(st.sort===k)st.dir=-st.dir; else{st.sort=k; st.dir=(th.className.indexOf('num')>-1&&k!=='b'&&k!=='du')?-1:1;} draw();});
+  buildCtl();
+  function start(){ if(!started){started=true; draw();} }
+  document.querySelectorAll('.subnav button[data-sub="pat"]').forEach(function(b){b.addEventListener('click',start);});
 })();
 </script>
