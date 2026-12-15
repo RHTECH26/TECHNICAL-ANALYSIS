@@ -249,6 +249,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   <button role="tab" aria-selected="false" data-panel="growth">Growth &amp; Valuation</button>
   <button role="tab" aria-selected="false" data-panel="mp">Model Portfolio</button>
   <button role="tab" aria-selected="false" data-panel="bwl">BUY Watchlist</button>
+  <button role="tab" aria-selected="false" data-panel="alloc">Index Allocation</button>
   <button role="tab" aria-selected="false" data-panel="ps">Portfolio Scanner</button>
   <button role="tab" aria-selected="false" data-panel="rhgo">RH Global Opportunities</button>
 </nav>
@@ -1338,6 +1339,39 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     </div>
   </div>
 </section>
+<section class="panel" id="panel-alloc">
+  <div class="card">
+    <h4>Index allocation<span class="asof" id="al-asof"></span></h4>
+    <div class="bk-chips" id="al-idx"></div>
+    <div class="al-ctl">
+      <span class="ps-lab">Group by</span>
+      <button type="button" class="echip" id="al-by-s" aria-pressed="true">Sector</button>
+      <button type="button" class="echip" id="al-by-i" aria-pressed="false">Industry</button>
+      <span class="ps-lab" style="margin-left:10px;">Compare with</span>
+      <select id="al-cmp" class="ps-in"></select>
+    </div>
+    <div class="gl-msg" id="al-msg">Loading…</div>
+    <div id="al-body" hidden>
+      <div class="bwl-stats" id="al-kpi"></div>
+      <div class="al-note" id="al-basis"></div>
+      <div class="al-grid">
+        <div class="al-card" id="al-sec"></div>
+        <div class="al-card" id="al-cap"></div>
+      </div>
+      <div class="al-card" id="al-act" hidden></div>
+      <div class="al-grid">
+        <div class="al-card" id="al-top"></div>
+        <div class="al-card" id="al-conc"></div>
+      </div>
+      <div class="al-card"><h5 id="al-gtitle">Group valuation &amp; growth</h5><div class="gtm-scroll" style="max-height:420px;"><table class="mp-table al-table" id="al-gtab"></table></div></div>
+      <div class="al-card" style="margin-top:14px;">
+        <h5>Holdings <span class="al-sub" id="al-hcount"></span></h5>
+        <div class="al-ctl"><input type="search" id="al-q" class="ps-in" placeholder="Search stock / sector…" style="min-width:220px;"><span id="al-filters"></span><span style="flex:1;"></span><button type="button" class="echip" id="al-csv">⬇ Excel (CSV)</button></div>
+        <div class="gtm-scroll" style="max-height:520px;"><table class="mp-table al-table" id="al-htab"></table></div>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="panel" id="panel-ps">
   <div class="card" id="ps-card">
     <h4>Portfolio scanner<span class="asof" id="ps-asof"></span></h4>
@@ -1385,6 +1419,16 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
       <div class="bwl-stats" id="ps-stats"></div>
       <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="ps-table"></table></div>
       <div class="gl-note" id="ps-note"></div>
+    </div>
+    <div id="pi-wrap" class="ps-box" hidden>
+      <b>3. Overweight / underweight vs an index</b>
+      <div class="my-actions">
+        <span class="ps-lab">Compare with</span><select id="pi-idx" class="ps-in"></select>
+        <span class="ps-lab">by</span><select id="pi-lens" class="ps-in"><option value="sec">Sector</option><option value="ind">Industry (country for ACWI)</option><option value="cls">Market-cap class</option><option value="stk">Stock</option></select>
+        <span class="ps-lab">in line within ±</span><input type="number" id="pi-thr" class="ps-in ps-num" value="1" min="0" step="0.5"><span class="ps-lab">pp</span>
+        <label class="ps-lab"><input type="checkbox" id="pi-resc" checked> scale matched holdings to 100%</label>
+      </div>
+      <div id="pi-body"></div>
     </div>
   </div>
 </section>
@@ -6643,4 +6687,362 @@ html[data-locked="1"]{overflow:hidden;}
   function start(){ if(!started){started=true; draw();} }
   document.querySelectorAll('.subnav button[data-sub="pat"]').forEach(function(b){b.addEventListener('click',start);});
 })();
+</script>
+<style>
+/* ---- Index Allocation + Portfolio vs Index ---- */
+.al-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin:12px 0;}
+.al-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface);min-width:0;}
+.al-card h5{margin:0 0 8px;font-size:13px;letter-spacing:.02em;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.al-card h5 .al-sub{font-weight:400;color:var(--muted);font-size:11.5px;}
+.al-svg{width:100%;max-width:760px;height:auto;display:block;}
+.al-svg text{fill:var(--ink);font-size:12px;font-family:inherit;}
+.al-svg text.m{fill:var(--muted);font-size:11px;}
+.al-svg .al-row{cursor:pointer;}
+.al-svg .al-row:hover .hit{fill:rgba(99,102,241,.10);}
+.al-svg .al-row.sel .hit{fill:rgba(99,102,241,.18);}
+.al-svg .hit{fill:transparent;}
+.al-svg .ax{stroke:var(--line);stroke-width:1;}
+.al-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;}
+.al-ctl .ps-lab{font-size:12px;color:var(--muted);}
+.al-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:rgba(99,102,241,.12);font-size:12px;cursor:pointer;border:1px solid rgba(99,102,241,.35);}
+.al-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin-top:6px;}
+.al-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle;}
+.al-tip{position:fixed;z-index:9999;pointer-events:none;background:var(--ink);color:var(--surface);padding:6px 9px;border-radius:7px;font-size:12px;line-height:1.35;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;}
+.al-ow{color:#b45309;font-weight:700;} .al-uw{color:#2563eb;font-weight:700;} .al-ok{color:var(--muted);}
+.al-table th.sortable{cursor:pointer;}
+.al-note{font-size:11.5px;color:var(--muted);margin:6px 0;line-height:1.45;}
+.al-badge{font-size:10.5px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted);font-weight:600;}
+</style>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function ok(v){ return v != null && isFinite(v); }
+  function f1(v){ return ok(v) ? Number(v).toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1}) : '–'; }
+  function f2(v){ return ok(v) ? Number(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}) : '–'; }
+  function sg(v){ return ok(v) ? (v > 0 ? '+' : '') + f1(v) : '–'; }
+  function cl(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  function PL(n){ n = n.toLowerCase(); return /class$/.test(n) ? n.replace(/class$/, 'classes') : n + 's'; }
+  function cut(s, n){ s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function norm(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+  // ================= data engine =================
+  var IDX = [
+    {k:'nifty50',  l:'NIFTY 50',          lo:1,   hi:50,  re:/^nifty50$/},
+    {k:'nifty100', l:'NIFTY 100',         lo:1,   hi:100, re:/^nifty100$/},
+    {k:'midcap150',l:'NIFTY MIDCAP 150',  lo:101, hi:250, re:/midcap150$/},
+    {k:'nifty200', l:'NIFTY 200',         lo:1,   hi:200, re:/^nifty200$/},
+    {k:'smallcap250',l:'NIFTY SMALLCAP 250',lo:251,hi:500,re:/smallcap250$/},
+    {k:'nifty500', l:'NIFTY 500',         lo:1,   hi:500, re:/^nifty500$/},
+    {k:'total',    l:'NIFTY TOTAL MARKET',lo:1,   hi:750, re:/totalmarket/},
+    {k:'acwi',     l:'ACWI (global)',     acwi:true}
+  ];
+  var ENG = {G: null, A: null, ready: null, uni: [], bySym: {}, aBy: {}, cache: {}};
+  function loadJSON(u){ return fetch(u + '?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).catch(function(){ return null; }); }
+  ENG.load = function(){
+    if(ENG.ready) return ENG.ready;
+    ENG.ready = Promise.all([loadJSON('data/growth.json'), loadJSON('data/acwi_alloc.json')]).then(function(a){
+      ENG.G = a[0]; ENG.A = a[1];
+      if(ENG.G && ENG.G.rows){
+        var rows = ENG.G.rows.filter(function(r){ return r && r.s && r.mc > 0; }).sort(function(x, y){ return y.mc - x.mc; });
+        ENG.uni = rows.map(function(r, i){
+          var o = {s: String(r.s).toUpperCase(), n: r.n || r.s, sec: r.sec || 'Other', ind: r.ind || r.sec || 'Other', mc: r.mc, pe: (r.pe > 0 && r.pe < 500) ? r.pe : null,
+            eps1: r.eps1, eg1: r.eg1, eg2: r.eg2, rg1: r.rg1, cmp: r.cmp, fvd: r.fvd, ix: r.ix || [], rank: i + 1, cls: i < 100 ? 'Large cap' : i < 250 ? 'Mid cap' : 'Small cap'};
+          ENG.bySym[o.s] = o; return o;
+        });
+      }
+      if(ENG.A && ENG.A.rows){
+        var c = ENG.A.cols, ix = {}; c.forEach(function(n, i){ ix[n] = i; });
+        var tot = 0, rs = ENG.A.rows.map(function(r){ var w = +r[ix.w]; if(ok(w)) tot += w; return r; });
+        ENG.aUni = rs.map(function(r){
+          var g = function(n){ var v = r[ix[n]]; return v == null ? null : v; }, mc = g('mc');
+          var o = {s: String(g('t') || '').toUpperCase(), n: g('n') || g('t'), sec: g('sec') || 'Other', ind: g('cty') || 'Other', w: (+g('w') || 0) * 100 / (tot || 1),
+            mc: mc, pe: (g('pe') > 0 && g('pe') < 500) ? g('pe') : null, eps1: g('eps1'), eg1: g('eg1'), rg1: g('rg1'), cmp: g('cmp'),
+            cls: !(mc > 0) ? 'Not classified' : mc >= 1e10 ? 'Large cap' : mc >= 2e9 ? 'Mid cap' : 'Small cap'};
+          ENG.aBy[o.s] = o; return o;
+        });
+      }
+      return ENG;
+    });
+    return ENG.ready;
+  };
+  ENG.defs = IDX;
+  ENG.has = function(k){ var d = IDX.filter(function(x){ return x.k === k; })[0]; return d && (d.acwi ? !!(ENG.aUni && ENG.aUni.length) : ENG.uni.length > 0); };
+  ENG.build = function(k){
+    if(ENG.cache[k]) return ENG.cache[k];
+    var d = IDX.filter(function(x){ return x.k === k; })[0], out;
+    if(d.acwi){
+      out = {k: k, l: d.l, kind: 'acwi', basis: 'official iShares ACWI ETF holdings weights', rows: (ENG.aUni || []).map(function(r){ return Object.assign({}, r); })};
+    } else {
+      var key = null, ixs = (ENG.G && ENG.G.indices) || [];
+      ixs.forEach(function(x){ if(!key && (d.re.test(norm(x.l)) || d.re.test(norm(x.k)))) key = x.k; });
+      var mem = key ? ENG.uni.filter(function(r){ return r.ix.indexOf(key) >= 0; }) : [];
+      var need = (d.hi - d.lo + 1) * 0.6, basis;
+      if(mem.length >= need){ basis = 'official index membership (' + mem.length + ' stocks)'; }
+      else { mem = ENG.uni.slice(d.lo - 1, d.hi); basis = 'market-cap rank ' + d.lo + '–' + Math.min(d.hi, ENG.uni.length) + ' (approximation of the index list)'; }
+      var tot = mem.reduce(function(s, r){ return s + r.mc; }, 0) || 1;
+      out = {k: k, l: d.l, kind: 'in', basis: basis, rows: mem.map(function(r){ var o = Object.assign({}, r); o.w = r.mc / tot * 100; return o; })};
+    }
+    out.rows.sort(function(a, b){ return b.w - a.w; });
+    ENG.cache[k] = out; return out;
+  };
+  // aggregate numbers for a list of rows (each with w in %, summing to <=100)
+  ENG.metrics = function(rows){
+    var W = 0, pw = 0, pd = 0, fw = 0, fd = 0, E1 = 0, E0 = 0, E2 = 0, E2w = 0, rw = 0, rs = 0, vw = 0, vs = 0, pes = [], ps = 0;
+    rows.forEach(function(r){
+      var w = r.w; W += w;
+      if(r.pe){ pw += w; pd += w / r.pe; pes.push(r.pe); ps += r.pe; }
+      if(r.cmp > 0 && r.eps1 > 0){ fw += w; fd += w / (r.cmp / r.eps1);
+        if(ok(r.eg1)){ var e1 = w * r.eps1 / r.cmp, g = cl(r.eg1, -90, 300); E1 += e1; E0 += e1 / (1 + g / 100);
+          if(ok(r.eg2)){ E2 += e1 * (1 + cl(r.eg2, -90, 300) / 100); E2w += e1; } } }
+      if(ok(r.rg1)){ rw += w; rs += w * cl(r.rg1, -50, 150); }
+      if(ok(r.fvd)){ vw += w; vs += w * cl(r.fvd, -80, 150); }
+    });
+    pes.sort(function(a, b){ return a - b; });
+    var top = function(n){ return rows.slice(0, n).reduce(function(s, r){ return s + r.w; }, 0); };
+    var hh = rows.reduce(function(s, r){ return s + Math.pow(r.w / (W || 1), 2); }, 0);
+    return {n: rows.length, W: W, pe: pd ? pw / pd : null, peCov: W ? pw / W * 100 : 0, peMed: pes.length ? pes[Math.floor(pes.length / 2)] : null, peAvg: pes.length ? ps / pes.length : null,
+      fpe: fd ? fw / fd : null, eg1: E0 ? (E1 / E0 - 1) * 100 : null, eg2: E2w ? (E2 / E2w - 1) * 100 : null, rg: rw ? rs / rw : null, fvd: vw ? vs / vw : null,
+      top5: top(5), top10: top(10), top20: top(20), effN: hh ? 1 / hh : null, mc: rows.reduce(function(s, r){ return s + (r.mc || 0); }, 0)};
+  };
+  ENG.group = function(rows, f){
+    var m = {}, order = [];
+    rows.forEach(function(r){ var g = f(r) || 'Other'; if(!m[g]){ m[g] = []; order.push(g); } m[g].push(r); });
+    return order.map(function(g){ var mm = ENG.metrics(m[g]); mm.k = g; mm.rows = m[g]; return mm; }).sort(function(a, b){ return b.W - a.W; });
+  };
+  ENG.lookup = function(sym, acwi){
+    var s = String(sym || '').trim().toUpperCase().replace(/^(NSE|BSE|NASDAQ|NYSE|AMEX|ARCA):/, '').replace(/\.(NS|BO)$/, '').replace(/-EQ$/, '').replace(/\s+/g, '');
+    if(acwi) return ENG.aBy[s] || null;
+    return ENG.bySym[s] || ENG.bySym[s.replace('&', '')] || ENG.bySym[s.replace(/[&-]/g, '_')] || null;
+  };
+  window.RHAlloc = ENG;
+
+  // ================= chart helpers =================
+  var PAL = ['#4f46e5','#0d9488','#f59e0b','#e11d48','#7c3aed','#0891b2','#65a30d','#db2777','#ea580c','#2563eb','#16a34a','#9333ea'];
+  var CAPC = {'Large cap':'#4f46e5', 'Mid cap':'#0d9488', 'Small cap':'#f59e0b', 'Not classified':'#94a3b8'};
+  function bars(items, o){
+    o = o || {}; var W = 660, lh = o.lh || (o.two ? 30 : 25), L = o.L || 178, R = 64, h = items.length * lh + 10;
+    var max = 0; items.forEach(function(i){ max = Math.max(max, i.v, i.v2 || 0); }); max = max || 1;
+    var s = '<svg class="al-svg" viewBox="0 0 ' + W + ' ' + h + '" role="img">';
+    items.forEach(function(i, n){
+      var y = 5 + n * lh, bw = Math.max(1, (W - L - R) * i.v / max), c = i.c || (o.col || '#4f46e5');
+      s += '<g class="al-row' + (i.sel ? ' sel' : '') + '" data-k="' + esc(i.k) + '" data-tip="' + esc(i.tip || '') + '"><rect class="hit" x="0" y="' + y + '" width="' + W + '" height="' + lh + '"/>' +
+        '<text x="' + (L - 8) + '" y="' + (y + lh / 2 + 4) + '" text-anchor="end">' + esc(cut(i.l, 25)) + '</text>' +
+        '<rect x="' + L + '" y="' + (y + (o.two ? 4 : 4)) + '" width="' + bw + '" height="' + (o.two ? 10 : lh - 9) + '" rx="3" fill="' + c + '"/>';
+      if(o.two){ var b2 = Math.max(1, (W - L - R) * (i.v2 || 0) / max); s += '<rect x="' + L + '" y="' + (y + 15) + '" width="' + b2 + '" height="8" rx="3" fill="#94a3b8"/>'; }
+      s += '<text class="m" x="' + (L + bw + 6) + '" y="' + (y + (o.two ? 13 : lh / 2 + 4)) + '">' + esc(i.t != null ? i.t : f1(i.v) + '%') + '</text></g>';
+    });
+    return s + '</svg>';
+  }
+  function diverge(items, o){   // items {k,l,v (signed), tip, t}
+    o = o || {}; var W = 660, lh = 25, L = 178, R = 60, h = items.length * lh + 14, mid = L + (W - L - R) / 2, half = (W - L - R) / 2;
+    var max = 0; items.forEach(function(i){ max = Math.max(max, Math.abs(i.v)); }); max = max || 1;
+    var s = '<svg class="al-svg" viewBox="0 0 ' + W + ' ' + h + '" role="img"><line class="ax" x1="' + mid + '" x2="' + mid + '" y1="2" y2="' + (h - 2) + '"/>';
+    items.forEach(function(i, n){
+      var y = 5 + n * lh, bw = Math.max(1, half * 0.78 * Math.abs(i.v) / max), pos = i.v >= 0, c = pos ? '#d97706' : '#2563eb';
+      s += '<g class="al-row' + (i.sel ? ' sel' : '') + '" data-k="' + esc(i.k) + '" data-tip="' + esc(i.tip || '') + '"><rect class="hit" x="0" y="' + y + '" width="' + W + '" height="' + lh + '"/>' +
+        '<text x="' + (L - 8) + '" y="' + (y + lh / 2 + 4) + '" text-anchor="end">' + esc(cut(i.l, 25)) + '</text>' +
+        '<rect x="' + (pos ? mid : mid - bw) + '" y="' + (y + 4) + '" width="' + bw + '" height="' + (lh - 9) + '" rx="3" fill="' + c + '"/>' +
+        '<text class="m" x="' + (pos ? mid + bw + 5 : mid - bw - 5) + '" y="' + (y + lh / 2 + 4) + '" text-anchor="' + (pos ? 'start' : 'end') + '">' + esc(i.t != null ? i.t : sg(i.v)) + '</text></g>';
+    });
+    return s + '</svg>';
+  }
+  function donut(parts, sel){
+    var R = 78, r = 48, cx = 100, cy = 100, tot = parts.reduce(function(s, p){ return s + p.v; }, 0) || 1, a0 = -Math.PI / 2, s = '<svg class="al-svg" style="max-width:210px;margin:0 auto;" viewBox="0 0 200 200">';
+    parts.forEach(function(p){
+      if(p.v <= 0) return; var a1 = a0 + p.v / tot * Math.PI * 2 - (parts.length > 1 ? 0.012 : 0), big = (a1 - a0) > Math.PI ? 1 : 0;
+      if(p.v / tot > 0.9999){ a1 = a0 + Math.PI * 2 - 0.0001; big = 1; }
+      var d = 'M' + (cx + R * Math.cos(a0)) + ' ' + (cy + R * Math.sin(a0)) + ' A' + R + ' ' + R + ' 0 ' + big + ' 1 ' + (cx + R * Math.cos(a1)) + ' ' + (cy + R * Math.sin(a1)) +
+        ' L' + (cx + r * Math.cos(a1)) + ' ' + (cy + r * Math.sin(a1)) + ' A' + r + ' ' + r + ' 0 ' + big + ' 0 ' + (cx + r * Math.cos(a0)) + ' ' + (cy + r * Math.sin(a0)) + ' Z';
+      s += '<path class="al-row" style="cursor:pointer;" data-k="' + esc(p.k) + '" data-tip="' + esc(p.k + ': ' + f1(p.v / tot * 100) + '% · ' + p.n + ' stocks') + '" d="' + d + '" fill="' + p.c + '" opacity="' + (sel && sel !== p.k ? 0.35 : 1) + '"/>';
+      a0 = a1 + (parts.length > 1 ? 0.012 : 0);
+    });
+    return s + '</svg>';
+  }
+  var tipEl = null;
+  function tipInit(){
+    if(tipEl) return; tipEl = document.createElement('div'); tipEl.className = 'al-tip'; document.body.appendChild(tipEl);
+    document.addEventListener('mousemove', function(e){
+      var t = e.target.closest ? e.target.closest('[data-tip]') : null;
+      if(!t || !t.getAttribute('data-tip') || !(t.closest('#panel-alloc') || t.closest('#panel-ps'))){ tipEl.style.display = 'none'; return; }
+      tipEl.textContent = t.getAttribute('data-tip'); tipEl.style.display = 'block';
+      tipEl.style.left = Math.min(window.innerWidth - 310, e.clientX + 14) + 'px'; tipEl.style.top = (e.clientY + 14) + 'px';
+    });
+  }
+  function csvq(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function dl(name, text){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'text/csv'})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+  function tiles(arr){ return arr.map(function(x){ return '<div class="mtile"><div class="k">' + esc(x[0]) + '</div><div class="v" style="font-size:20px;">' + esc(x[1]) + '</div><div class="d">' + esc(x[2] || '') + '</div></div>'; }).join(''); }
+
+  // ================= Index Allocation tab =================
+  var A = {k: 'nifty500', by: 'sec', cmp: '', drill: '', cls: '', q: '', sk: 'w', sd: -1, started: false};
+  function fldName(){ return A.by === 'sec' ? 'Sector' : (ENG.build(A.k).kind === 'acwi' ? 'Country' : 'Industry'); }
+  function chips(){
+    $('al-idx').innerHTML = IDX.map(function(d){ var has = ENG.has(d.k); return '<button type="button" class="echip" data-ix="' + d.k + '" aria-pressed="' + (A.k === d.k ? 'true' : 'false') + '"' + (has ? '' : ' title="data not available yet"') + '>' + d.l + '</button>'; }).join('');
+    var fam = IDX.filter(function(d){ return d.k !== A.k && !!d.acwi === (A.k === 'acwi') && ENG.has(d.k); });
+    $('al-cmp').innerHTML = '<option value="">— none —</option>' + fam.map(function(d){ return '<option value="' + d.k + '"' + (A.cmp === d.k ? ' selected' : '') + '>' + d.l + '</option>'; }).join('');
+    $('al-by-i').textContent = A.k === 'acwi' ? 'Country' : 'Industry';
+    $('al-by-s').setAttribute('aria-pressed', A.by === 'sec' ? 'true' : 'false'); $('al-by-i').setAttribute('aria-pressed', A.by === 'ind' ? 'true' : 'false');
+  }
+  function aRender(){
+    var msg = $('al-msg'), body = $('al-body');
+    if(!ENG.has(A.k)){
+      body.hidden = true; msg.hidden = false;
+      msg.innerHTML = A.k === 'acwi' ? 'ACWI data (<code>data/acwi_alloc.json</code>) is not available yet. In GitHub open <b>Actions</b> → <b>Update ACWI allocation</b> → <b>Run workflow</b>, wait for the green tick, then reload.' :
+        'Indian stock data (<code>data/growth.json</code>) is not available yet. In GitHub open <b>Actions</b> → <b>Update growth data</b> → <b>Run workflow</b>.';
+      chips(); return;
+    }
+    msg.hidden = true; body.hidden = false; chips();
+    var I = ENG.build(A.k), C = A.cmp ? ENG.build(A.cmp) : null, rows = I.rows, M = ENG.metrics(rows), acwi = I.kind === 'acwi';
+    $('al-asof').textContent = acwi ? (ENG.A.asof ? 'holdings as of ' + ENG.A.asof : '') : (ENG.G && ENG.G.updated ? 'data updated ' + ENG.G.updated : '');
+    var fx = A.by === 'sec' ? function(r){ return r.sec; } : function(r){ return r.ind; };
+    // ---- KPIs
+    $('al-kpi').innerHTML = tiles([
+      ['Stocks', M.n.toLocaleString('en-IN'), acwi ? 'in the ACWI ETF (equity)' : (ENG.G && ENG.G.updated ? '' : '')],
+      ['Weighted P/E', M.pe ? f1(M.pe) + 'x' : '–', 'harmonic, trailing · covers ' + f1(M.peCov) + '% of weight'],
+      ['Median / simple avg P/E', (M.peMed ? f1(M.peMed) : '–') + ' / ' + (M.peAvg ? f1(M.peAvg) : '–'), 'of stocks with a P/E'],
+      ['Forward P/E', M.fpe ? f1(M.fpe) + 'x' : '–', 'price ÷ next-FY EPS'],
+      ['EPS growth FY1E', ok(M.eg1) ? sg(M.eg1) + '%' : '–', 'FY2E: ' + (ok(M.eg2) ? sg(M.eg2) + '%' : '–') + ' · aggregate'],
+      ['Sales growth FY1E', ok(M.rg) ? sg(M.rg) + '%' : '–', 'weighted average'],
+      ['Top 5 / Top 10 weight', f1(M.top5) + '% / ' + f1(M.top10) + '%', 'effective no. of stocks ≈ ' + (M.effN ? Math.round(M.effN) : '–')],
+      acwi ? ['Fundamental coverage', f1(ENG.A.coverage_pe) + '%', 'of weight has P/E / EPS (top US names)'] : ['Fair value vs price', ok(M.fvd) ? sg(M.fvd) + '%' : '–', 'weighted · positive = below fair value']
+    ]);
+    $('al-basis').innerHTML = '<b>Weights:</b> ' + esc(I.basis) + (acwi ? '.' : '. Weights are <b>market-cap weights</b> of the members — an approximation of the official free-float weights.') +
+      (acwi ? '' : ' Large / Mid / Small = AMFI-style rank (top 100 / 101–250 / 251+) in the NSE universe.') + (acwi ? ' Market-cap classes: ≥ $10B large, $2–10B mid, below small; "not classified" = no data pulled.' : '');
+    // ---- sector / industry chart (with drill)
+    var G, title, drill = A.drill && A.by === 'sec' && !acwi;
+    if(drill){ var sub = rows.filter(function(r){ return r.sec === A.drill; }); G = ENG.group(sub, function(r){ return r.ind; }); title = 'Industries inside ' + A.drill; }
+    else { G = ENG.group(rows, fx); title = fldName() + ' allocation'; }
+    var CG = (C && !drill) ? ENG.group(C.rows, fx) : null, cmap = {}; if(CG) CG.forEach(function(g){ cmap[g.k] = g; });
+    var items = G.slice(0, 25).map(function(g){
+      var o = {k: g.k, l: g.k, v: g.W, sel: A.drill === g.k, tip: g.k + ' — ' + f1(g.W) + '% · ' + g.n + ' stocks · P/E ' + (g.pe ? f1(g.pe) : '–') + ' · EPS g ' + (ok(g.eg1) ? sg(g.eg1) + '%' : '–') + (C && cmap[g.k] ? ' · ' + C.l + ': ' + f1(cmap[g.k].W) + '%' : '') + (drill || acwi ? '' : (A.by === 'sec' ? ' (click to drill into industries)' : ''))};
+      if(CG){ o.v2 = cmap[g.k] ? cmap[g.k].W : 0; }
+      return o; });
+    $('al-sec').innerHTML = '<h5>' + esc(title) + (drill ? ' <button type="button" class="echip" id="al-back">← all sectors</button>' : '') + '<span class="al-sub">' + (CG ? 'dark = ' + I.l + ' · grey = ' + C.l : (A.by === 'sec' && !acwi ? 'click a bar to drill into its industries' : 'click a bar to filter the holdings table')) + '</span></h5>' + bars(items, {two: !!CG});
+    // ---- market cap donut
+    var cg = ENG.group(rows, function(r){ return r.cls; }), order = ['Large cap', 'Mid cap', 'Small cap', 'Not classified'];
+    cg.sort(function(a, b){ return order.indexOf(a.k) - order.indexOf(b.k); });
+    var parts = cg.map(function(g){ return {k: g.k, v: g.W, n: g.n, c: CAPC[g.k] || '#94a3b8'}; });
+    $('al-cap').innerHTML = '<h5>Market-cap split<span class="al-sub">click a slice to filter the holdings</span></h5>' + donut(parts, A.cls) +
+      '<div class="al-leg">' + cg.map(function(g){ var cc = C ? ENG.group(C.rows, function(r){ return r.cls; }).filter(function(x){ return x.k === g.k; })[0] : null;
+        return '<span class="al-row" style="cursor:pointer;" data-k="' + esc(g.k) + '"><i style="background:' + (CAPC[g.k] || '#94a3b8') + '"></i><b>' + g.k + '</b> ' + f1(g.W) + '% (' + g.n + ')' + (cc ? ' <span class="al-ok">vs ' + f1(cc.W) + '%</span>' : '') + '</span>'; }).join('') + '</div>' +
+      '<div class="al-note">Average P/E: ' + cg.map(function(g){ return g.k + ' ' + (g.pe ? f1(g.pe) + 'x' : '–'); }).join(' · ') + '</div>';
+    // ---- top holdings
+    var top = rows.slice(0, 12).map(function(r){ return {k: r.s, l: r.n, v: r.w, tip: r.n + ' (' + r.s + ') — ' + f2(r.w) + '% · ' + r.sec + ' · P/E ' + (r.pe ? f1(r.pe) : '–')}; });
+    $('al-top').innerHTML = '<h5>Largest holdings<span class="al-sub">weight in the index</span></h5>' + bars(top, {col: '#0d9488', L: 190});
+    // ---- concentration curve
+    var cum = 0, pts = rows.slice(0, 50).map(function(r, i){ cum += r.w; return [i + 1, cum]; }), cw = 620, ch = 190, px = function(i){ return 40 + (cw - 95) * (i - 1) / Math.max(1, pts.length - 1); }, py = function(v){ return 10 + (ch - 35) * (1 - v / 100); };
+    var path = pts.map(function(p, i){ return (i ? 'L' : 'M') + px(p[0]).toFixed(1) + ' ' + py(p[1]).toFixed(1); }).join(' ');
+    var grid = [0, 25, 50, 75, 100].map(function(v){ return '<line class="ax" x1="40" x2="' + (cw - 15) + '" y1="' + py(v) + '" y2="' + py(v) + '"/><text class="m" x="34" y="' + (py(v) + 4) + '" text-anchor="end">' + v + '</text>'; }).join('');
+    var dots = [5, 10, 20, 50].filter(function(n){ return n <= pts.length; }).map(function(n){ var p = pts[n - 1]; return '<circle cx="' + px(n) + '" cy="' + py(p[1]) + '" r="4.5" fill="#e11d48" data-tip="Top ' + n + ' stocks = ' + f1(p[1]) + '% of the index"/><text class="m" x="' + px(n) + '" y="' + (py(p[1]) - 9) + '" text-anchor="middle">Top ' + n + ': ' + f1(p[1]) + '%</text>'; }).join('');
+    $('al-conc').innerHTML = '<h5>Concentration<span class="al-sub">cumulative weight of the biggest stocks</span></h5><svg class="al-svg" viewBox="0 0 ' + cw + ' ' + ch + '">' + grid + '<path d="' + path + '" fill="none" stroke="#4f46e5" stroke-width="2.5"/>' + dots +
+      '<text class="m" x="' + (cw / 2) + '" y="' + (ch - 4) + '" text-anchor="middle">number of stocks (largest first)</text></svg>';
+    // ---- group table
+    $('al-gtitle').textContent = fldName() + '-level valuation & growth';
+    var gall = ENG.group(rows, fx);
+    $('al-gtab').innerHTML = '<thead><tr><th class="l">' + fldName() + '</th><th>Weight %</th>' + (C ? '<th>' + esc(C.l) + ' %</th><th>Active pp</th>' : '') + '<th>Stocks</th><th>P/E</th><th>Fwd P/E</th><th>EPS gr. FY1E %</th><th>Sales gr. FY1E %</th></tr></thead><tbody>' +
+      gall.map(function(g){ var cc = C ? ENG.group(C.rows, fx).filter(function(x){ return x.k === g.k; })[0] : null; return '<tr class="al-row" data-k="' + esc(g.k) + '" style="cursor:pointer;"><td class="l"><b>' + esc(g.k) + '</b></td><td>' + f1(g.W) + '</td>' +
+        (C ? '<td>' + f1(cc ? cc.W : 0) + '</td><td>' + sg(g.W - (cc ? cc.W : 0)) + '</td>' : '') + '<td>' + g.n + '</td><td>' + (g.pe ? f1(g.pe) : '–') + '</td><td>' + (g.fpe ? f1(g.fpe) : '–') + '</td><td>' + sg(g.eg1) + '</td><td>' + sg(g.rg) + '</td></tr>'; }).join('') + '</tbody>';
+    // ---- holdings table
+    var q = A.q.trim().toLowerCase(), flt = rows.filter(function(r){
+      return (!A.drill || acwi || r.sec === A.drill) && (!A.cls || r.cls === A.cls) && (!q || (r.n + ' ' + r.s + ' ' + r.sec + ' ' + r.ind).toLowerCase().indexOf(q) >= 0); });
+    flt.sort(function(a, b){ var x = a[A.sk], y = b[A.sk]; if(typeof x === 'string' || typeof y === 'string') return String(x || '').localeCompare(String(y || '')) * A.sd; return ((ok(x) ? x : -1e12) - (ok(y) ? y : -1e12)) * A.sd; });
+    var fl = []; if(A.drill && !acwi) fl.push('Sector: ' + A.drill); if(A.cls) fl.push(A.cls);
+    $('al-filters').innerHTML = fl.length ? '<span class="al-pill" id="al-clr">' + esc(fl.join(' · ')) + ' &nbsp;✕ clear</span>' : '';
+    var cols = [['n', 'Stock', 'l'], ['sec', 'Sector', 'l'], ['ind', acwi ? 'Country' : 'Industry', 'l'], ['cls', 'Cap', 'l'], ['w', 'Weight %'], ['pe', 'P/E'], ['eg1', 'EPS gr. FY1E %'], ['rg1', 'Sales gr. FY1E %'], ['mc', acwi ? 'Mkt cap $B' : 'Mkt cap ₹ Cr']];
+    $('al-htab').innerHTML = '<thead><tr><th class="l">#</th>' + cols.map(function(c){ return '<th class="sortable ' + (c[2] || '') + '" data-k="' + c[0] + '">' + c[1] + (A.sk === c[0] ? (A.sd > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      flt.slice(0, 600).map(function(r, i){ return '<tr><td class="l" style="color:var(--muted);">' + (i + 1) + '</td><td class="l"><b>' + esc(r.n) + '</b> <span class="al-ok">' + esc(r.s) + '</span></td><td class="l">' + esc(r.sec) + '</td><td class="l">' + esc(r.ind) + '</td><td class="l">' + r.cls + '</td><td><b>' + f2(r.w) + '</b></td><td>' + (r.pe ? f1(r.pe) : '–') + '</td><td>' + sg(r.eg1) + '</td><td>' + sg(r.rg1) + '</td><td>' + (r.mc ? (acwi ? (r.mc / 1e9).toLocaleString('en-US', {maximumFractionDigits: 1}) : Math.round(r.mc).toLocaleString('en-IN')) : '–') + '</td></tr>'; }).join('') + '</tbody>';
+    $('al-hcount').textContent = flt.length + ' of ' + rows.length + ' stocks' + (flt.length > 600 ? ' (first 600 shown)' : '');
+    // ---- active weights (compare)
+    var act = $('al-act');
+    if(C){
+      var gm = {}, cm = {}; ENG.group(rows, fx).forEach(function(g){ gm[g.k] = g.W; }); ENG.group(C.rows, fx).forEach(function(g){ cm[g.k] = g.W; });
+      var ks = Object.keys(Object.assign({}, gm, cm)), ai = ks.map(function(k){ var d = (gm[k] || 0) - (cm[k] || 0); return {k: k, l: k, v: d, tip: k + ': ' + I.l + ' ' + f1(gm[k] || 0) + '% vs ' + C.l + ' ' + f1(cm[k] || 0) + '% → ' + sg(d) + ' pp'}; }).sort(function(a, b){ return b.v - a.v; });
+      act.hidden = false; act.innerHTML = '<h5>' + esc(I.l) + ' vs ' + esc(C.l) + ' — active weight by ' + fldName().toLowerCase() + '<span class="al-sub">orange = heavier in ' + esc(I.l) + ', blue = lighter (percentage points)</span></h5>' + diverge(ai.slice(0, 30));
+    } else act.hidden = true;
+  }
+  function aInit(){
+    tipInit();
+    $('al-idx').addEventListener('click', function(e){ var b = e.target.closest('[data-ix]'); if(!b) return; A.k = b.dataset.ix; A.drill = ''; A.cls = ''; if(A.cmp === A.k) A.cmp = ''; if(A.cmp && !!IDX.filter(function(d){ return d.k === A.cmp; })[0].acwi !== (A.k === 'acwi')) A.cmp = ''; aRender(); });
+    $('al-cmp').addEventListener('change', function(){ A.cmp = this.value; aRender(); });
+    $('al-by-s').addEventListener('click', function(){ A.by = 'sec'; aRender(); });
+    $('al-by-i').addEventListener('click', function(){ A.by = 'ind'; A.drill = ''; aRender(); });
+    $('al-q').addEventListener('input', function(){ A.q = this.value; aRender(); });
+    $('al-body').addEventListener('click', function(e){
+      if(e.target.closest('#al-back')){ A.drill = ''; aRender(); return; }
+      if(e.target.closest('#al-clr')){ A.drill = ''; A.cls = ''; aRender(); return; }
+      var th = e.target.closest('#al-htab th'); if(th && th.dataset.k){ A.sd = A.sk === th.dataset.k ? -A.sd : (/^(n|sec|ind|cls)$/.test(th.dataset.k) ? 1 : -1); A.sk = th.dataset.k; aRender(); return; }
+      var row = e.target.closest('.al-row'); if(!row) return; var k = row.dataset.k;
+      if(row.closest('#al-cap')){ A.cls = A.cls === k ? '' : k; aRender(); }
+      else if(row.closest('#al-sec') || row.closest('#al-gtab')){ if(A.by === 'sec' && ENG.build(A.k).kind !== 'acwi'){ A.drill = A.drill === k ? '' : k; } aRender(); }
+      else if(row.closest('#al-top')){ A.q = k; $('al-q').value = k; aRender(); $('al-htab').scrollIntoView({behavior: 'smooth', block: 'center'}); }
+    });
+    $('al-csv').addEventListener('click', function(){
+      var I = ENG.build(A.k), out = ['Stock,Symbol,Sector,' + (I.kind === 'acwi' ? 'Country' : 'Industry') + ',Cap,Weight %,P/E,EPS growth FY1E %,Sales growth FY1E %,Market cap'];
+      I.rows.forEach(function(r){ out.push([csvq(r.n), csvq(r.s), csvq(r.sec), csvq(r.ind), r.cls, f2(r.w), r.pe ? r.pe.toFixed(1) : '', ok(r.eg1) ? r.eg1.toFixed(1) : '', ok(r.rg1) ? r.rg1.toFixed(1) : '', r.mc || ''].join(',')); });
+      dl('index-allocation-' + A.k + '.csv', out.join('\n'));
+    });
+    ENG.load().then(aRender);
+  }
+  document.querySelectorAll('[data-panel="alloc"]').forEach(function(b){ b.addEventListener('click', function(){ if(!A.started){ A.started = true; aInit(); } else ENG.load().then(aRender); }); });
+
+  // ================= Portfolio Scanner: weight vs index =================
+  var P = {k: 'nifty500', lens: 'sec', thr: 1, rescale: true, sig: ''};
+  function curPort(){
+    try{ var j = JSON.parse(localStorage.getItem('rh-pscan-v1') || 'null'); var id = $('ps-sel') && $('ps-sel').value; if(!j || !id) return null; return (j.portfolios || []).filter(function(p){ return p.id === id; })[0] || null; }catch(e){ return null; }
+  }
+  function pRender(force){
+    var wrap = $('pi-wrap'); if(!wrap) return; var pf = curPort();
+    if(!pf || !pf.rows || !pf.rows.length){ wrap.hidden = true; return; }
+    var sig = pf.id + '|' + pf.rows.length + '|' + P.k + P.lens + P.thr + P.rescale;
+    if(!force && sig === P.sig) return; P.sig = sig; wrap.hidden = false;
+    ENG.load().then(function(){
+      if(!ENG.has(P.k)){ $('pi-body').innerHTML = '<div class="gl-msg">Index data not available yet (' + esc(P.k === 'acwi' ? 'data/acwi_alloc.json' : 'data/growth.json') + ') — run the matching GitHub action.</div>'; return; }
+      var I = ENG.build(P.k), acwi = I.kind === 'acwi', totW = pf.rows.reduce(function(s, r){ return s + (+r.w || 0); }, 0) || 1, mapped = [], unm = [];
+      pf.rows.forEach(function(r){ var w = (+r.w || 0) / totW * 100, u = ENG.lookup(r.sym, acwi); if(u) mapped.push({u: u, w: w, sym: r.sym}); else unm.push({sym: r.sym, w: w}); });
+      var mw = mapped.reduce(function(s, x){ return s + x.w; }, 0), uw = 100 - mw, sc = (P.rescale && mw > 0) ? 100 / mw : 1;
+      var fx = {sec: function(r){ return r.sec; }, ind: function(r){ return r.ind; }, cls: function(r){ return r.cls; }, stk: function(r){ return r.s; }}[P.lens];
+      var pm = {}, im = {}, nm = {}, ims = {};
+      mapped.forEach(function(x){ var g = fx(x.u); pm[g] = (pm[g] || 0) + x.w * sc; nm[g] = x.u.n; });
+      I.rows.forEach(function(r){ var g = fx(r); im[g] = (im[g] || 0) + r.w; if(P.lens === 'stk') nm[g] = nm[g] || r.n; });
+      if(!P.rescale && uw > 0.05) pm['Not mapped (ETF / unknown)'] = uw;
+      var keys = Object.keys(Object.assign({}, pm, im));
+      if(P.lens === 'stk') keys = keys.filter(function(k){ return (pm[k] || 0) > 0 || (im[k] || 0) >= 0.5; });
+      var items = keys.map(function(k){ var a = pm[k] || 0, b = im[k] || 0, d = a - b; return {k: k, l: P.lens === 'stk' ? (nm[k] || k) : k, p: a, i: b, v: d}; });
+      var allAct = Object.keys(Object.assign({}, pm, im)).reduce(function(s, k){ return s + Math.abs((pm[k] || 0) - (im[k] || 0)); }, 0) / 2;
+      var ow = items.filter(function(x){ return x.v > P.thr; }).length, uwn = items.filter(function(x){ return x.v < -P.thr; }).length;
+      items.sort(function(a, b){ return b.v - a.v; });
+      var viz = items.map(function(x){ return {k: x.k, l: x.l, v: x.v, tip: x.l + ': portfolio ' + f1(x.p) + '% vs ' + I.l + ' ' + f1(x.i) + '% → ' + sg(x.v) + ' pp'}; });
+      if(viz.length > 40) viz = viz.slice(0, 20).concat(viz.slice(-20));
+      var lensName = {sec: 'Sector', ind: acwi ? 'Country' : 'Industry', cls: 'Market-cap class', stk: 'Stock'}[P.lens];
+      var held = {}; mapped.forEach(function(x){ held[x.u.s] = 1; });
+      var miss = I.rows.slice(0, 20).filter(function(r){ return !held[r.s]; });
+      var tbl = '<thead><tr><th class="l">' + lensName + '</th><th>Portfolio %</th><th>' + esc(I.l) + ' %</th><th>Active pp</th><th class="l">Position</th></tr></thead><tbody>' + items.map(function(x){
+        var st = x.v > P.thr ? '<span class="al-ow">OVERWEIGHT</span>' : x.v < -P.thr ? '<span class="al-uw">UNDERWEIGHT</span>' : '<span class="al-ok">in line</span>'; if(P.lens === 'stk' && x.p > 0 && !x.i) st += ' <span class="al-badge">not in index</span>'; if(P.lens === 'stk' && !x.p) st = '<span class="al-uw">NOT HELD</span>';
+        return '<tr><td class="l"><b>' + esc(x.l) + '</b></td><td>' + f1(x.p) + '</td><td>' + f1(x.i) + '</td><td><b>' + sg(x.v) + '</b></td><td class="l">' + st + '</td></tr>'; }).join('') + '</tbody>';
+      var h = '<div class="bwl-stats">' + tiles([['Active share', f1(allAct) + '%', 'overlap with ' + I.l + ' = ' + f1(100 - allAct) + '%'], ['Overweight', ow + ' ' + PL(lensName), 'more than +' + P.thr + ' pp'], ['Underweight', uwn + ' ' + PL(lensName), 'less than −' + P.thr + ' pp'], ['Matched holdings', mapped.length + ' / ' + pf.rows.length, f1(mw) + '% of portfolio weight']]) + '</div>' +
+        '<div class="al-grid"><div class="al-card"><h5>' + lensName + ' — portfolio minus ' + esc(I.l) + '<span class="al-sub">orange = overweight, blue = underweight (percentage points)</span></h5>' + diverge(viz) + '</div>' +
+        '<div class="al-card"><h5>Detail<span class="al-sub">hover a bar for the numbers</span></h5><div class="gtm-scroll" style="max-height:430px;"><table class="mp-table al-table">' + tbl + '</table></div><div style="margin-top:6px;"><button type="button" class="echip" id="pi-csv">⬇ Excel (CSV)</button></div></div></div>' +
+        '<div class="al-note">' + (unm.length ? 'Not matched to ' + (acwi ? 'the ACWI list' : 'the NSE stock universe') + ' (ETFs, funds, foreign or mis-spelt symbols): ' + esc(unm.slice(0, 12).map(function(x){ return x.sym + ' ' + f1(x.w) + '%'; }).join(', ')) + (unm.length > 12 ? '…' : '') + '. ' : '') +
+        (P.lens !== 'stk' && miss.length ? 'Top-20 index stocks you do not hold: ' + esc(miss.slice(0, 10).map(function(r){ return r.n + ' ' + f1(r.w) + '%'; }).join(', ')) + (miss.length > 10 ? '…' : '') + '. ' : '') +
+        'Index weights: ' + esc(I.basis) + '.</div>';
+      $('pi-body').innerHTML = h; P.last = {items: items, I: I, lensName: lensName};
+    });
+  }
+  function pInit(){
+    tipInit();
+    $('pi-idx').innerHTML = IDX.map(function(d){ return '<option value="' + d.k + '"' + (d.k === P.k ? ' selected' : '') + '>' + d.l + '</option>'; }).join('');
+    $('pi-idx').addEventListener('change', function(){ P.k = this.value; pRender(true); });
+    $('pi-lens').addEventListener('change', function(){ P.lens = this.value; pRender(true); });
+    $('pi-thr').addEventListener('change', function(){ P.thr = Math.max(0, +this.value || 0); pRender(true); });
+    $('pi-resc').addEventListener('change', function(){ P.rescale = this.checked; pRender(true); });
+    $('pi-wrap').addEventListener('click', function(e){ if(!e.target.closest('#pi-csv') || !P.last) return;
+      var o = ['' + P.last.lensName + ',Portfolio %,' + P.last.I.l + ' %,Active pp']; P.last.items.forEach(function(x){ o.push([csvq(x.l), x.p.toFixed(2), x.i.toFixed(2), x.v.toFixed(2)].join(',')); }); dl('portfolio-vs-index.csv', o.join('\n')); });
+    var t = null, go = function(){ clearTimeout(t); t = setTimeout(function(){ pRender(false); }, 120); };
+    ['ps-table', 'ps-sel', 'ps-msg'].forEach(function(id){ var n = $(id); if(n) new MutationObserver(go).observe(n, {childList: true, attributes: true, subtree: false}); });
+    document.querySelectorAll('[data-panel="ps"]').forEach(function(b){ b.addEventListener('click', function(){ setTimeout(function(){ pRender(true); }, 400); }); });
+    pRender(true);
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pInit); else pInit();
+})();
+
 </script>
