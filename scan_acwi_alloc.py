@@ -31,21 +31,49 @@ def num(v):
     return V.num(v)
 
 
+def _looks_ok(txt):
+    return any(l.lstrip('"\ufeff \t').lower().startswith("ticker") for l in txt.splitlines()[:80])
+
+
 def read_holdings():
+    txt, src = None, ""
     if os.path.exists(LOCAL):
         txt = open(LOCAL, encoding="utf-8-sig", errors="replace").read()
         src = "file index_lists/acwi_holdings.csv"
-    else:
+        if not _looks_ok(txt):
+            print("index_lists/acwi_holdings.csv has no 'Ticker' header row - ignoring it")
+            txt = None
+    if txt is None:
+        urls = []
         if not U._ISH:
             try:
-                U.ishares("IVV")                  # fills the iShares product-url table (the IVV answer itself is not needed)
-            except Exception:
-                pass
-        url = U._ISH.get("ACWI")
-        if not url:
-            raise SystemExit("ACWI was not found in the iShares product list - put the holdings file at index_lists/acwi_holdings.csv")
-        txt = U._get("https://www.ishares.com" + url + "/1467271812596.ajax?fileType=csv&fileName=ACWI_holdings&dataType=fund").text
-        src = "iShares (ishares.com)"
+                U.ishares("IVV")
+            except Exception as e:
+                print("iShares product list not readable:", str(e)[:120])
+        if U._ISH.get("ACWI"):
+            urls.append("https://www.ishares.com" + U._ISH["ACWI"])
+        urls.append("https://www.ishares.com/us/products/239600/ishares-msci-acwi-etf")
+        tails = ["/1467271812596.ajax?fileType=csv&fileName=ACWI_holdings&dataType=fund",
+                 "/1467271812596.ajax?tab=all&fileType=csv&fileName=ACWI_holdings&dataType=fund",
+                 "/1467271812596.ajax?fileType=csv&dataType=fund"]
+        for u in urls:
+            for t in tails:
+                try:
+                    r = U._get(u + t, headers={"Referer": u, "Accept": "text/csv,*/*"})
+                    r.encoding = "utf-8"
+                    tx = r.text
+                except Exception as e:
+                    print("  failed", u + t, str(e)[:100])
+                    continue
+                if _looks_ok(tx):
+                    txt, src = tx, "iShares (ishares.com)"
+                    break
+                print("  no holdings table at", u + t, "- first characters:", repr(tx[:150]))
+            if txt:
+                break
+    if txt is None:
+        raise SystemExit("Could not read the ACWI holdings from iShares. Fix: open https://www.ishares.com/us/products/239600/ishares-msci-acwi-etf , click 'Detailed Holdings and Analytics' > Download (CSV), "
+                         "upload that file to the repo as index_lists/acwi_holdings.csv and run this action again.")
     m = re.search(r'Fund Holdings as of,\s*"?([^"\n]+?)"?\s*$', txt, re.M)
     asof = m.group(1).strip() if m else ""
     rows = U._csv_after(txt, "Ticker")
