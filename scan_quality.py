@@ -192,12 +192,58 @@ def scan_stocks():
 
 
 # ------------------------------------------------------------------ ETFs (Yahoo)
+def page_list(var_name):
+    text = open("index.html", encoding="utf-8").read()
+    m = re.search(r"var\s+%s\s*=\s*(\[.*?\]);\s*\n" % var_name, text, re.S)
+    if not m:
+        raise SystemExit("could not find %s inside index.html (is index.html in the repo's main folder?)" % var_name)
+    return json.loads(m.group(1))
+
+
 def etf_universe():
-    sys.path.insert(0, os.getcwd())
-    from scan_buy_watchlist import build_universe
-    u = build_universe(UNI)
-    cap = int(os.environ.get("Q_GLOBAL_N", 700))
-    return u[:cap] if UNI == "global_etf" else u
+    out = []
+    if UNI == "india_etf":
+        for a in page_list("TREE"):
+            t = str(a.get("t", "")).strip().upper()
+            if t:
+                out.append((t + ".NS", t, a.get("sub") or t, str(a.get("cat") or "ETF")))
+    else:
+        for a in page_list("GLOBAL_ETFS"):
+            t = str(a.get("t", "")).strip()
+            if t:
+                out.append((t, t, a.get("n", t), str(a.get("cat") or "")))
+        out = out[:int(os.environ.get("Q_GLOBAL_N", 700))]
+    seen, res = set(), []
+    for u in out:
+        if u[0] not in seen:
+            seen.add(u[0])
+            res.append(u)
+    return res
+
+
+class RateStop(Exception):
+    pass
+
+
+def guarded(fn, state):
+    """Run a Yahoo call; wait and retry when Yahoo says too many requests."""
+    for wait in (20, 60, 120, None):
+        try:
+            r = fn()
+            state["fails"] = 0
+            return r
+        except Exception as e:
+            msg = (type(e).__name__ + " " + str(e)).lower()
+            if "rate" in msg or "429" in msg or "too many" in msg:
+                if wait:
+                    print("   Yahoo is limiting requests - waiting %ss" % wait, flush=True)
+                    time.sleep(wait)
+                    continue
+                state["fails"] = state.get("fails", 0) + 1
+                if state["fails"] >= 3:
+                    raise RateStop()
+            return None
+    return None
 
 
 def cagr(a, b, yrs):
@@ -208,8 +254,6 @@ def scan_etfs():
     import numpy as np
     import pandas as pd
     import yfinance as yf
-    sys.path.insert(0, os.getcwd())
-    import scan_us_etf_valuation as V
     uni = etf_universe()
     print("%s: %d ETFs" % (UNI, len(uni)), flush=True)
     cache = json.load(open(CACHE)) if os.path.exists(CACHE) else {}
@@ -248,8 +292,8 @@ def scan_etfs():
                     "beta": num(info.get("beta3Year") or info.get("beta"), 2), "fam": info.get("fundFamily"), "ycat": info.get("category"), "cur": info.get("currency"),
                     "pe": num(info.get("trailingPE"), 1), "ytd": num(info.get("ytdReturn"), 2)}
         try:
-            d = V.guarded(go, state)
-        except V.RateStop:
+            d = guarded(go, state)
+        except RateStop:
             print("Yahoo keeps refusing - stopping look-ups, cache kept")
             break
         new += 1

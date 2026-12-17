@@ -246,8 +246,8 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   <button role="tab" aria-selected="false" data-panel="breadth">Market Breadth</button>
   <button role="tab" aria-selected="false" data-panel="scanner">Scanner</button>
   <button role="tab" aria-selected="false" data-panel="rs">Relative Strength</button>
-  <button role="tab" aria-selected="false" data-panel="growth">Growth &amp; Valuation</button>
-  <button role="tab" aria-selected="false" data-panel="fund">Fundamentals</button>
+  <button role="tab" aria-selected="false" data-panel="growth">Fundamentals</button>
+  <button role="tab" aria-selected="false" data-panel="fund" hidden style="display:none">Quality</button>
   <button role="tab" aria-selected="false" data-panel="mp">Model Portfolio</button>
   <button role="tab" aria-selected="false" data-panel="bwl">BUY Watchlist</button>
   <button role="tab" aria-selected="false" data-panel="alloc">Index Allocation</button>
@@ -1144,6 +1144,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 #panel-growth #etf-skip .gv-scroll td{white-space:normal; font-size:12px; padding:6px 11px;}
 </style>
 <section class="panel" id="panel-growth">
+<div class="al-ctl fsub" style="margin:0 0 10px;"><span class="ps-lab"><b>Fundamentals</b></span><button type="button" class="echip" data-fsub="growth" aria-pressed="true">Growth &amp; Valuation</button><button type="button" class="echip" data-fsub="fund" aria-pressed="false">Quality</button></div>
   <div class="gv-subnav" role="tablist" aria-label="Growth and valuation views">
     <button type="button" class="echip" role="tab" aria-pressed="true" data-gsub="stocks">Stocks</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-gsub="etf">Indian ETFs</button>
@@ -1342,7 +1343,8 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 </section>
 <section class="panel" id="panel-fund">
   <div class="card">
-    <h4>Fundamentals &amp; quality<span class="asof" id="fu-asof"></span></h4>
+<div class="al-ctl fsub" style="margin:0 0 10px;"><span class="ps-lab"><b>Fundamentals</b></span><button type="button" class="echip" data-fsub="growth" aria-pressed="false">Growth &amp; Valuation</button><button type="button" class="echip" data-fsub="fund" aria-pressed="true">Quality</button></div>
+    <h4>Quality check<span class="asof" id="fu-asof"></span></h4>
     <div class="bk-chips" id="fu-uni"></div>
     <div class="al-ctl" id="fu-sel"></div>
     <div class="al-ctl"><span class="ps-lab"><b>Quick screens</b></span><span id="fu-pre"></span></div>
@@ -7235,6 +7237,11 @@ nav.tabs button{flex:0 0 auto;}
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.join('\n')], {type: 'text/csv'})); a.download = 'fundamentals-' + S.u + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
     });
   }
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('[data-fsub]'); if(!b) return;
+    var hid = document.querySelector('nav.tabs [data-panel="' + b.dataset.fsub + '"]'); if(hid) hid.click();
+    var vis = document.querySelector('nav.tabs [data-panel="growth"]'); if(vis) vis.setAttribute('aria-selected', 'true');
+  });
   document.querySelectorAll('[data-panel="fund"]').forEach(function(b){ b.addEventListener('click', function(){ if(!S.started){ S.started = true; init(); } }); });
 })();
 
