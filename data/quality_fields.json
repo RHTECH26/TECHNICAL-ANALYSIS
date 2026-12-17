@@ -1,0 +1,39 @@
+{
+ "updated": "2026-12-17 11:36 UTC",
+ "found": {
+  "pe": "price_earnings_ttm",
+  "pbv": "price_book_fq",
+  "ps": "price_sales_current",
+  "evebitda": "enterprise_value_ebitda_ttm",
+  "eps": "earnings_per_share_diluted_ttm",
+  "eps_g1": "earnings_per_share_diluted_yoy_growth_ttm",
+  "eps_g5": "earnings_per_share_basic_cagr_5y",
+  "roe": "return_on_equity",
+  "roce": "return_on_capital_employed_fy",
+  "roa": "return_on_assets",
+  "de": "debt_to_equity",
+  "cr": "current_ratio",
+  "opm": "operating_margin",
+  "npm": "net_margin",
+  "gpm": "gross_margin",
+  "fcfm": "free_cash_flow_margin_ttm",
+  "rev": "total_revenue_ttm",
+  "rev_g1": "total_revenue_yoy_growth_ttm",
+  "rev_g5": "total_revenue_cagr_5y",
+  "op": "oper_income_ttm",
+  "np": "net_income_ttm",
+  "np_g1": "net_income_yoy_growth_ttm",
+  "np_g5": "net_income_cagr_5y",
+  "fcf": "free_cash_flow_ttm",
+  "dy": "dividends_yield_current",
+  "beta": "beta_1_year"
+ },
+ "missing": [
+  "icr",
+  "op_g1",
+  "op_g5",
+  "pledge",
+  "promoter"
+ ],
+ "all_fields_seen": 3787
+}
