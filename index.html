@@ -247,6 +247,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   <button role="tab" aria-selected="false" data-panel="scanner">Scanner</button>
   <button role="tab" aria-selected="false" data-panel="rs">Relative Strength</button>
   <button role="tab" aria-selected="false" data-panel="growth">Growth &amp; Valuation</button>
+  <button role="tab" aria-selected="false" data-panel="fund">Fundamentals</button>
   <button role="tab" aria-selected="false" data-panel="mp">Model Portfolio</button>
   <button role="tab" aria-selected="false" data-panel="bwl">BUY Watchlist</button>
   <button role="tab" aria-selected="false" data-panel="alloc">Index Allocation</button>
@@ -1337,6 +1338,19 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
       <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="bwl-table"></table></div>
       <div class="gl-note" id="bwl-note"></div>
     </div>
+  </div>
+</section>
+<section class="panel" id="panel-fund">
+  <div class="card">
+    <h4>Fundamentals &amp; quality<span class="asof" id="fu-asof"></span></h4>
+    <div class="bk-chips" id="fu-uni"></div>
+    <div class="al-ctl" id="fu-sel"></div>
+    <div class="al-ctl"><span class="ps-lab"><b>Quick screens</b></span><span id="fu-pre"></span></div>
+    <div class="al-ctl" id="fu-num"></div>
+    <div class="al-ctl"><span class="ps-lab"><b>Columns</b></span><span id="fu-grp"></span><span style="flex:1;"></span><span class="ps-lab" id="fu-count"></span><button type="button" class="echip" id="fu-csv">⬇ Excel (CSV)</button></div>
+    <div class="gl-msg" id="fu-msg">Loading…</div>
+    <div class="gtm-scroll" style="max-height:640px;" id="fu-wrap" hidden><table class="mp-table al-table" id="fu-tab"></table></div>
+    <div class="al-note" id="fu-note"></div>
   </div>
 </section>
 <section class="panel" id="panel-alloc">
@@ -7060,6 +7074,168 @@ nav.tabs button{flex:0 0 auto;}
     pRender(true);
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pInit); else pInit();
+})();
+
+</script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function ok(v){ return v != null && isFinite(v); }
+  function cl(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  var UNIS = [['stocks', 'Indian Stocks'], ['india_etf', 'Indian ETFs'], ['global_etf', 'Global ETFs']];
+  // ---- column definitions: k, label, fmt, group, tip, tone (g = high is good, b = high is bad, '' = neutral)
+  var SC = [
+    ['pe','P/E','x','Valuation','Price ÷ trailing 12-month EPS',''], ['ipe','Industry P/E','x','Valuation','Median P/E of the industry (inside this scan)',''], ['pe_vs','P/E vs industry %','s','Valuation','How far P/E is above (+) or below (−) its industry median','b'],
+    ['pbv','P/B','x','Valuation','Price ÷ book value',''], ['ipbv','Industry P/B','x','Valuation','Median P/B of the industry',''], ['pbv_vs','P/B vs industry %','s','Valuation','Premium / discount of P/B to the industry median','b'],
+    ['evebitda','EV/EBITDA','x','Valuation','',''], ['ps','P/S','x','Valuation','',''], ['dy','Div yield %','p','Valuation','','g'],
+    ['roe','ROE %','p','Profitability','Return on equity','g'], ['roce','ROCE %','p','Profitability','Return on capital employed (or invested capital)','g'], ['roa','ROA %','p','Profitability','','g'],
+    ['opm','OPM %','p','Profitability','Operating profit margin','g'], ['npm','Net margin %','p','Profitability','','g'], ['gpm','Gross margin %','p','Profitability','','g'], ['fcfm','FCF margin %','p','Profitability','Free cash flow ÷ sales','g'],
+    ['rev_g1','Sales gr. 1Y %','s','Growth','Sales growth, latest year / TTM','g'], ['rev_g5','Sales gr. 5Y %','s','Growth','5-year sales growth (CAGR)','g'],
+    ['op_g1','Op. profit gr. 1Y %','s','Growth','','g'], ['op_g5','Op. profit gr. 5Y %','s','Growth','','g'],
+    ['np_g1','Net profit gr. 1Y %','s','Growth','','g'], ['np_g5','Net profit gr. 5Y %','s','Growth','5-year net profit growth (CAGR)','g'],
+    ['eps','EPS (TTM)','n','Growth','Trailing 12-month EPS',''], ['eps_g1','EPS gr. 1Y %','s','Growth','','g'], ['eps_g5','EPS gr. 5Y %','s','Growth','','g'],
+    ['de','Debt / Equity','n','Balance sheet','Total debt ÷ equity (ignore for banks / NBFCs)','b'], ['cr','Current ratio','n','Balance sheet','','g'], ['icr','Interest cover','n','Balance sheet','','g'],
+    ['pledge','Promoter pledge %','p','Balance sheet','Share of promoter holding pledged','b'], ['promoter','Promoter hold %','p','Balance sheet','','g'],
+    ['rev','Sales ₹ Cr','c','Size','Trailing 12-month sales',''], ['op','Op. profit ₹ Cr','c','Size','',''], ['np','Net profit ₹ Cr','c','Size','',''], ['fcf','FCF ₹ Cr','c','Size','','']
+  ];
+  var EC = [
+    ['cmp','Price','n','Price & NAV','Last close',''], ['nav','NAV','n','Price & NAV','Net asset value per unit (Yahoo, where published)',''], ['pnav','Price vs NAV %','s','Price & NAV','Premium (+) / discount (−) of price to NAV',''],
+    ['aum','AUM','a','Size & cost','Assets under management (fund currency)',''], ['aum_mom','AUM MoM %','s','Size & cost','Change in AUM over ~1 month (builds up from the second month of data)','g'], ['er','Expense ratio %','p','Size & cost','Annual cost','b'], ['yld','Yield %','y','Size & cost','Distribution yield',''],
+    ['r1','1Y return %','s','Returns','','g'], ['c3','3Y CAGR %','s','Returns','','g'], ['c5','5Y CAGR %','s','Returns','','g'], ['h52','vs 52W high %','s','Returns','','g'], ['sma200','vs 200 DMA %','s','Returns','','g'],
+    ['vol','Volatility 1Y %','p','Risk','Annualised standard deviation of daily returns','b'], ['mdd','Max drawdown 3Y %','s','Risk','Worst fall from a peak in 3 years','g'], ['sharpe','Return / risk','n','Risk','3Y CAGR less 6%, divided by volatility','g'], ['beta','Beta','n','Risk','','']
+  ];
+  var SF = [['roe','Min ROE %','min'],['roce','Min ROCE %','min'],['de','Max D/E','max'],['opm','Min OPM %','min'],['rev_g1','Min sales gr. 1Y %','min'],['np_g1','Min net profit gr. 1Y %','min'],['np_g5','Min net profit gr. 5Y %','min'],['pe','Max P/E','max'],['pe_vs','Max P/E vs industry %','max'],['pbv','Max P/B','max'],['pledge','Max pledge %','max'],['score','Min quality score','min']];
+  var EF = [['aum','Min AUM','min'],['er','Max expense %','max'],['c3','Min 3Y CAGR %','min'],['c5','Min 5Y CAGR %','min'],['vol','Max volatility %','max'],['mdd','Max drawdown (e.g. -25)','min'],['pnav_abs','Max |price vs NAV| %','max']];
+  var PRE = {stocks: [
+    ['Quality compounders', {roe: 15, roce: 15, de: 1, np_g5: 12}], ['Debt-free & profitable', {de: 0.1, roe: 12}], ['High-margin businesses', {opm: 20, roe: 12}],
+    ['Growth at fair price', {np_g1: 15, pe_vs: 20, roe: 12}], ['Cheap vs industry', {pe_vs: -20, roe: 12, de: 1.5}], ['High quality score', {score: 70}]],
+    india_etf: [['Low cost', {er: 0.3}], ['Trading near NAV', {pnav_abs: 0.5}], ['Strong 3Y', {c3: 15}]], global_etf: [['Low cost', {er: 0.3}], ['Strong 3Y', {c3: 12}], ['Large (≥ $1B)', {aum: 1e9}], ['Low volatility', {vol: 15}]]};
+  var S = {u: 'stocks', J: {}, G: null, ix: '', sec: '', ind: '', cat: '', q: '', num: {}, grp: {}, sk: 'mc', sd: -1, lim: 300, started: false};
+
+  // ---- quality score (stocks)
+  function lin(x, lo, hi){ return cl((x - lo) / (hi - lo), 0, 1); }
+  function score(r){
+    var fin = /financ|bank|insur/i.test((r.sec || '') + ' ' + (r.ind || '')), c = [], w = 0, a = 0;
+    function add(wt, v){ w += wt; if(v != null){ a += wt; c.push(wt * v); } }
+    add(15, ok(r.roe) ? lin(r.roe, 5, 20) : null);
+    add(15, ok(r.roce) ? lin(r.roce, 5, 20) : ok(r.roa) ? lin(r.roa, 0.5, 2.5) : null);
+    add(10, fin ? null : (ok(r.de) ? lin(r.de, 1.5, 0) : null));
+    add(10, fin ? null : (ok(r.opm) ? lin(r.opm, 5, 20) : null));
+    add(10, ok(r.rev_g5) ? lin(r.rev_g5, 0, 15) : ok(r.rev_g1) ? lin(r.rev_g1, 0, 15) : null);
+    add(15, ok(r.np_g5) ? lin(r.np_g5, 0, 20) : ok(r.eps_g5) ? lin(r.eps_g5, 0, 20) : null);
+    add(10, ok(r.np_g1) ? lin(r.np_g1, -10, 15) : null);
+    add(5, ok(r.pe_vs) ? lin(r.pe_vs, 40, -20) : null);
+    add(10, ok(r.pledge) ? lin(r.pledge, 30, 0) : null);
+    if(a < 40) return null;
+    return Math.round(c.reduce(function(s, x){ return s + x; }, 0) / a * 100);
+  }
+  function fmt(v, f){
+    if(!ok(v)) return '–';
+    var L = function(x, d){ return Number(x).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}); };
+    if(f === 'x') return L(v, 1) + 'x'; if(f === 's') return (v > 0 ? '+' : '') + L(v, 1); if(f === 'p') return L(v, 1); if(f === 'n') return L(v, 2);
+    if(f === 'y') return L(v < 1 ? v * 100 : v, 2);
+    if(f === 'c') return Math.round(v).toLocaleString('en-IN'); if(f === 'a'){ var A = Math.abs(v); return A >= 1e9 ? L(v / 1e9, 2) + 'B' : A >= 1e7 ? L(v / 1e6, 0) + 'M' : L(v, 0); }
+    return String(v);
+  }
+  function tone(v, t){ if(!ok(v) || !t) return ''; if(v === 0) return ''; return ((v > 0) === (t === 'g')) ? 'up' : 'down'; }
+  function cols(){ return S.u === 'stocks' ? SC : EC; }
+  function J(){ return S.J[S.u]; }
+  function rows(){ var j = J(); return j ? j.rows : []; }
+
+  function chips(){
+    $('fu-uni').innerHTML = UNIS.map(function(u){ return '<button type="button" class="echip" data-u="' + u[0] + '" aria-pressed="' + (S.u === u[0] ? 'true' : 'false') + '">' + u[1] + '</button>'; }).join('');
+    var rs = rows(), o = function(a){ return a.filter(function(x, i){ return x && a.indexOf(x) === i; }).sort(); }, h = '';
+    if(S.u === 'stocks'){
+      var ixs = (S.G && S.G.indices) || [];
+      h += '<select id="fu-ix" class="ps-in"><option value="">All NSE stocks</option>' + ixs.map(function(x){ return '<option value="' + esc(x.k) + '"' + (S.ix === x.k ? ' selected' : '') + '>' + esc(x.l) + '</option>'; }).join('') + '</select>';
+      h += '<select id="fu-sec" class="ps-in"><option value="">All sectors</option>' + o(rs.map(function(r){ return r.sec; })).map(function(x){ return '<option' + (S.sec === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+      var inds = o(rs.filter(function(r){ return !S.sec || r.sec === S.sec; }).map(function(r){ return r.ind; }));
+      h += '<select id="fu-ind" class="ps-in"><option value="">All industries</option>' + inds.map(function(x){ return '<option' + (S.ind === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+    } else {
+      var cats = o(rs.map(function(r){ return r.cat; }));
+      h += '<select id="fu-cat" class="ps-in"><option value="">All categories</option>' + cats.map(function(x){ return '<option' + (S.cat === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+    }
+    h += '<input type="search" id="fu-q" class="ps-in" placeholder="Search name / symbol…" value="' + esc(S.q) + '" style="min-width:190px;">';
+    $('fu-sel').innerHTML = h;
+    var F = S.u === 'stocks' ? SF : EF;
+    $('fu-num').innerHTML = F.map(function(f){ return '<label class="ps-lab">' + f[1] + ' <input type="number" step="any" class="ps-in ps-num fu-n" data-k="' + f[0] + '" value="' + (S.num[f[0]] == null ? '' : S.num[f[0]]) + '" style="width:74px;"></label>'; }).join('') + '<button type="button" class="echip" id="fu-reset">Reset</button>';
+    $('fu-pre').innerHTML = (PRE[S.u] || []).map(function(p, i){ return '<button type="button" class="echip" data-p="' + i + '">' + p[0] + '</button>'; }).join(' ');
+    var gs = []; cols().forEach(function(c){ if(gs.indexOf(c[3]) < 0) gs.push(c[3]); });
+    $('fu-grp').innerHTML = gs.map(function(g){ return '<button type="button" class="echip" data-g="' + g + '" aria-pressed="' + (S.grp[g] === false ? 'false' : 'true') + '">' + g + '</button>'; }).join(' ');
+  }
+  function passes(r){
+    if(S.u === 'stocks'){
+      if(S.ix && !((S.ixm || {})[r.s] || []).some(function(k){ return k === S.ix; })) return false;
+      if(S.sec && r.sec !== S.sec) return false; if(S.ind && r.ind !== S.ind) return false;
+    } else if(S.cat && r.cat !== S.cat) return false;
+    if(S.q){ var q = S.q.toLowerCase(); if((r.n + ' ' + r.s).toLowerCase().indexOf(q) < 0) return false; }
+    var F = S.u === 'stocks' ? SF : EF;
+    for(var i = 0; i < F.length; i++){
+      var k = F[i][0], lim = S.num[k]; if(lim == null || lim === '' || !isFinite(lim)) continue;
+      var v = k === 'pnav_abs' ? (ok(r.pnav) ? Math.abs(r.pnav) : null) : r[k];
+      if(!ok(v)) return false;
+      if(F[i][2] === 'min' ? v < lim : v > lim) return false;
+    }
+    return true;
+  }
+  function render(){
+    chips();
+    var j = J(), msg = $('fu-msg'), wrap = $('fu-wrap');
+    if(!j){ wrap.hidden = true; msg.hidden = false; msg.innerHTML = 'No data yet for this universe. In GitHub open <b>Actions → Update quality data → Run workflow</b>, wait for the green tick, then reload.'; $('fu-count').textContent = ''; return; }
+    msg.hidden = true; wrap.hidden = false; $('fu-asof').textContent = 'updated ' + j.updated;
+    if(S.u === 'stocks') j.rows.forEach(function(r){ if(r._sc === undefined) r._sc = score(r); r.score = r._sc; });
+    var all = j.rows, have = {};
+    cols().forEach(function(c){ have[c[0]] = all.some(function(r){ return ok(r[c[0]]); }); });
+    var cs = cols().filter(function(c){ return have[c[0]] && S.grp[c[3]] !== false; });
+    var data = all.filter(passes), sk = S.sk;
+    data.sort(function(a, b){ var x = a[sk], y = b[sk]; if(typeof x === 'string' || typeof y === 'string') return String(x || '').localeCompare(String(y || '')) * S.sd; return ((ok(x) ? x : -1e15) - (ok(y) ? y : -1e15)) * S.sd; });
+    $('fu-count').textContent = data.length + ' of ' + all.length;
+    var head = '<th class="l">#</th><th class="sortable l" data-k="n">' + (S.u === 'stocks' ? 'Stock' : 'ETF') + '</th>' + (S.u === 'stocks' ? '<th class="sortable l" data-k="ind">Industry</th><th class="sortable" data-k="mc" title="Market cap in ₹ crore">Mkt cap ₹ Cr</th><th class="sortable" data-k="score" title="0–100: ROE, ROCE, debt, margin, sales &amp; profit growth, valuation vs industry, pledging (only what is available)">Quality score</th>' : '<th class="sortable l" data-k="cat">Category</th>');
+    head += cs.map(function(c){ return '<th class="sortable" data-k="' + c[0] + '" title="' + esc(c[4] || c[1]) + '">' + c[1] + (sk === c[0] ? (S.sd > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('');
+    var body = data.slice(0, S.lim).map(function(r, i){
+      var link = S.u === 'stocks' ? 'https://www.tradingview.com/chart/?symbol=NSE:' + encodeURIComponent(String(r.s).replace('&', '_')) : 'https://finance.yahoo.com/quote/' + encodeURIComponent(r.y || r.s);
+      var t = '<tr><td class="l" style="color:var(--muted);">' + (i + 1) + '</td><td class="l"><a target="_blank" rel="noopener" href="' + link + '" style="color:var(--ink);font-weight:700;text-decoration:none;">' + esc(r.s) + '</a> <span class="al-ok">' + esc(String(r.n).slice(0, 34)) + '</span></td>';
+      t += S.u === 'stocks' ? '<td class="l">' + esc(r.ind || '–') + '</td><td>' + fmt(r.mc, 'c') + '</td><td>' + (ok(r.score) ? '<b style="color:' + (r.score >= 70 ? '#1f8f4e' : r.score >= 50 ? '#64748b' : '#c0392b') + '">' + r.score + '</b>' : '–') + '</td>' : '<td class="l">' + esc(String(r.cat || '').replace('|', ' · ')) + '</td>';
+      return t + cs.map(function(c){ var v = r[c[0]]; return '<td class="' + tone(v, c[5]) + '">' + fmt(v, c[2]) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    $('fu-tab').innerHTML = '<thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody>' + (data.length > S.lim ? '<tfoot><tr><td colspan="40" class="l"><button type="button" class="echip" id="fu-more">Show all ' + data.length + ' rows</button></td></tr></tfoot>' : '');
+    var miss = (j.missing || []).filter(function(k){ return cols().some(function(c){ return c[0] === k; }); }).map(function(k){ return cols().filter(function(c){ return c[0] === k; })[0][1]; });
+    $('fu-note').innerHTML = S.u === 'stocks' ?
+      'Source: TradingView fundamentals (latest reported / TTM). Industry P/E and P/B = median of the industry within this scan. Quality score uses only the ratios that are available (banks and NBFCs are not scored on debt or operating margin).' + (miss.length ? '<br><b>Not available from the data source:</b> ' + esc(miss.join(', ')) + '.' : '') + ' Promoter pledging and 5/10/20-year average P/E are not offered free by TradingView, so they stay empty until another source is added.' :
+      'Source: Yahoo Finance. Price vs NAV and AUM appear only where the fund publishes them (many Indian ETFs do not on Yahoo). AUM MoM builds up automatically — the first value appears about a month after the first run.';
+  }
+  function load(u){
+    if(S.J[u] !== undefined){ render(); return; }
+    fetch('data/quality_' + u + '.json?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).catch(function(){ return null; }).then(function(j){ S.J[u] = j; render(); });
+  }
+  function init(){
+    fetch('data/growth.json?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).catch(function(){ return null; }).then(function(g){
+      S.G = g; S.ixm = {}; if(g && g.rows) g.rows.forEach(function(r){ if(r.s) S.ixm[String(r.s).toUpperCase()] = r.ix || []; }); S.ixm2 = S.ixm; load(S.u); });
+    var P = $('panel-fund');
+    P.addEventListener('click', function(e){
+      var b;
+      if((b = e.target.closest('[data-u]'))){ S.u = b.dataset.u; S.num = {}; S.sk = S.u === 'stocks' ? 'mc' : 'aum'; S.sd = -1; S.lim = 300; S.ix = S.sec = S.ind = S.cat = ''; S.q = ''; load(S.u); return; }
+      if((b = e.target.closest('[data-g]'))){ S.grp[b.dataset.g] = S.grp[b.dataset.g] === false; render(); return; }
+      if((b = e.target.closest('[data-p]'))){ S.num = Object.assign({}, PRE[S.u][+b.dataset.p][1]); S.lim = 300; render(); return; }
+      if(e.target.closest('#fu-reset')){ S.num = {}; S.ix = S.sec = S.ind = S.cat = ''; S.q = ''; render(); return; }
+      if(e.target.closest('#fu-more')){ S.lim = 1e9; render(); return; }
+      var th = e.target.closest('#fu-tab th'); if(th && th.dataset.k){ S.sd = S.sk === th.dataset.k ? -S.sd : (/^(n|ind|cat)$/.test(th.dataset.k) ? 1 : -1); S.sk = th.dataset.k; render(); }
+    });
+    P.addEventListener('change', function(e){
+      var t = e.target; if(t.id === 'fu-ix') S.ix = t.value; else if(t.id === 'fu-sec'){ S.sec = t.value; S.ind = ''; } else if(t.id === 'fu-ind') S.ind = t.value; else if(t.id === 'fu-cat') S.cat = t.value;
+      else if(t.classList.contains('fu-n')) S.num[t.dataset.k] = t.value === '' ? null : +t.value; else return;
+      S.lim = 300; var f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null; render();
+    });
+    var tm; P.addEventListener('input', function(e){ if(e.target.id !== 'fu-q') return; var v = e.target.value; clearTimeout(tm); tm = setTimeout(function(){ S.q = v; S.lim = 300; var pos = v.length; render(); var q = $('fu-q'); q.focus(); q.setSelectionRange(pos, pos); }, 250); });
+    $('fu-csv').addEventListener('click', function(){
+      var cs = cols(), data = rows().filter(passes), q = function(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      var out = [['Symbol', 'Name', 'Sector/Category', 'Industry'].concat(S.u === 'stocks' ? ['Quality score'] : []).concat(cs.map(function(c){ return c[1]; })).map(q).join(',')];
+      data.forEach(function(r){ out.push([r.s, r.n, r.sec || r.cat, r.ind].concat(S.u === 'stocks' ? [r.score] : []).concat(cs.map(function(c){ return r[c[0]]; })).map(q).join(',')); });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.join('\n')], {type: 'text/csv'})); a.download = 'fundamentals-' + S.u + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    });
+  }
+  document.querySelectorAll('[data-panel="fund"]').forEach(function(b){ b.addEventListener('click', function(){ if(!S.started){ S.started = true; init(); } }); });
 })();
 
 </script>
