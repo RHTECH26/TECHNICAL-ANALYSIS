@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17 18:05 UTC",
+ "updated": "2026-12-18 17:54 UTC",
  "found": {
   "pe": "price_earnings_ttm",
   "pbv": "price_book_fq",
@@ -9,7 +9,7 @@
   "eps_g1": "earnings_per_share_diluted_yoy_growth_ttm",
   "eps_g5": "earnings_per_share_basic_cagr_5y",
   "roe": "return_on_equity",
-  "roce": "return_on_capital_employed_fq",
+  "roce": "return_on_capital_employed_fy",
   "roa": "return_on_assets",
   "de": "debt_to_equity",
   "cr": "current_ratio",
