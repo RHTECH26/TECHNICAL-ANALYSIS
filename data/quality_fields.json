@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18 17:54 UTC",
+ "updated": "2026-12-21 21:19 UTC",
  "found": {
   "pe": "price_earnings_ttm",
   "pbv": "price_book_fq",
@@ -35,5 +35,5 @@
   "pledge",
   "promoter"
  ],
- "all_fields_seen": 3787
+ "all_fields_seen": 3788
 }
