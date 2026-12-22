@@ -248,6 +248,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   <button role="tab" aria-selected="false" data-panel="rs">Relative Strength</button>
   <button role="tab" aria-selected="false" data-panel="growth">Fundamentals</button>
   <button role="tab" aria-selected="false" data-panel="fund" hidden style="display:none">Quality</button>
+  <button role="tab" aria-selected="false" data-panel="ratio" hidden style="display:none">Ratio</button>
   <button role="tab" aria-selected="false" data-panel="mp">Model Portfolio</button>
   <button role="tab" aria-selected="false" data-panel="bwl">BUY Watchlist</button>
   <button role="tab" aria-selected="false" data-panel="alloc">Index Allocation</button>
@@ -1144,7 +1145,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 #panel-growth #etf-skip .gv-scroll td{white-space:normal; font-size:12px; padding:6px 11px;}
 </style>
 <section class="panel" id="panel-growth">
-<div class="al-ctl fsub" style="margin:0 0 10px;"><span class="ps-lab"><b>Fundamentals</b></span><button type="button" class="echip" data-fsub="growth" aria-pressed="true">Growth &amp; Valuation</button><button type="button" class="echip" data-fsub="fund" aria-pressed="false">Quality</button></div>
+<div class="al-ctl fsub" style="margin:0 0 10px;"><span class="ps-lab"><b>Fundamentals</b></span><button type="button" class="echip" data-fsub="growth" aria-pressed="true">Growth &amp; Valuation</button><button type="button" class="echip" data-fsub="fund" aria-pressed="false">Quality</button><button type="button" class="echip" data-fsub="ratio" aria-pressed="false">Ratio Chart</button></div>
   <div class="gv-subnav" role="tablist" aria-label="Growth and valuation views">
     <button type="button" class="echip" role="tab" aria-pressed="true" data-gsub="stocks">Stocks</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-gsub="etf">Indian ETFs</button>
@@ -1343,7 +1344,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 </section>
 <section class="panel" id="panel-fund">
   <div class="card">
-<div class="al-ctl fsub" style="margin:0 0 10px;"><span class="ps-lab"><b>Fundamentals</b></span><button type="button" class="echip" data-fsub="growth" aria-pressed="false">Growth &amp; Valuation</button><button type="button" class="echip" data-fsub="fund" aria-pressed="true">Quality</button></div>
+<div class="al-ctl fsub" style="margin:0 0 10px;"><span class="ps-lab"><b>Fundamentals</b></span><button type="button" class="echip" data-fsub="growth" aria-pressed="false">Growth &amp; Valuation</button><button type="button" class="echip" data-fsub="fund" aria-pressed="true">Quality</button><button type="button" class="echip" data-fsub="ratio" aria-pressed="false">Ratio Chart</button></div>
     <h4>Quality check<span class="asof" id="fu-asof"></span></h4>
     <div class="bk-chips" id="fu-uni"></div>
     <div class="al-ctl" id="fu-sel"></div>
@@ -1353,6 +1354,23 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     <div class="gl-msg" id="fu-msg">Loading…</div>
     <div class="gtm-scroll" style="max-height:640px;" id="fu-wrap" hidden><table class="mp-table al-table" id="fu-tab"></table></div>
     <div class="al-note" id="fu-note"></div>
+  </div>
+</section>
+<section class="panel" id="panel-ratio">
+  <div class="card">
+<div class="al-ctl fsub" style="margin:0 0 10px;"><span class="ps-lab"><b>Fundamentals</b></span><button type="button" class="echip" data-fsub="growth" aria-pressed="false">Growth &amp; Valuation</button><button type="button" class="echip" data-fsub="fund" aria-pressed="false">Quality</button><button type="button" class="echip" data-fsub="ratio" aria-pressed="true">Ratio Chart</button></div>
+    <h4>Ratio chart<span class="asof" id="rc-asof"></span></h4>
+    <div class="al-ctl"><span class="ps-lab">Index</span><select id="rc-idx" class="ps-in"></select>
+      <span class="ps-lab" style="margin-left:10px;">Chart</span><span id="rc-mode"></span>
+      <span class="ps-lab" style="margin-left:10px;">Period</span><span id="rc-rng"></span></div>
+    <div class="gl-msg" id="rc-msg">Loading…</div>
+    <div id="rc-body" hidden>
+      <div class="bwl-stats" id="rc-kpi"></div>
+      <div class="al-card" style="margin-bottom:12px;"><h5 id="rc-t1"></h5><div class="rc-host" id="rc-c1"></div></div>
+      <div class="al-card" style="margin-bottom:12px;"><h5 id="rc-t2"></h5><div class="rc-host" id="rc-c2"></div></div>
+      <div class="al-card"><h5 id="rc-t3"></h5><div class="rc-host" id="rc-c3"></div></div>
+      <div class="al-note" id="rc-note"></div>
+    </div>
   </div>
 </section>
 <section class="panel" id="panel-alloc">
@@ -7243,6 +7261,106 @@ nav.tabs button{flex:0 0 auto;}
     var vis = document.querySelector('nav.tabs [data-panel="growth"]'); if(vis) vis.setAttribute('aria-selected', 'true');
   });
   document.querySelectorAll('[data-panel="fund"]').forEach(function(b){ b.addEventListener('click', function(){ if(!S.started){ S.started = true; init(); } }); });
+})();
+
+</script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function ok(v){ return v != null && isFinite(v); }
+  function f1(v){ return ok(v) ? Number(v).toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 1}) : '–'; }
+  function sg(v){ return ok(v) ? (v > 0 ? '+' : '') + f1(v) : '–'; }
+  var MODES = [['line', 'Line'], ['yoy', '% YoY change'], ['sd', 'SD with mean']];
+  var RNG = [['3', '3Y'], ['5', '5Y'], ['10', '10Y'], ['0', 'Max']];
+  var S = {D: null, k: 'nifty50', mode: 'line', rng: '10', started: false};
+  function cur(){ return S.D.indices.filter(function(x){ return x.k === S.k; })[0] || S.D.indices[0]; }
+  function mean(a){ return a.reduce(function(s, x){ return s + x; }, 0) / a.length; }
+  function sd(a, m){ return Math.sqrt(a.reduce(function(s, x){ return s + (x - m) * (x - m); }, 0) / a.length); }
+  function tx(vals, mode, n){   // transform full series; returns {y:[..full..]}
+    if(mode !== 'yoy') return vals.slice();
+    return vals.map(function(v, i){ return i >= 52 && ok(v) && ok(vals[i - 52]) && vals[i - 52] ? (v / vals[i - 52] - 1) * 100 : null; });
+  }
+  function draw(host, dates, vals, o){
+    var W = 900, H = 290, L = 54, R = 18, T = 14, B = 28, mode = S.mode, y = tx(vals, mode);
+    var from = 0; if(S.rng !== '0'){ from = Math.max(0, dates.length - Math.round(+S.rng * 52)); }
+    var D = dates.slice(from), Y = y.slice(from), RAW = vals.slice(from), vv = Y.filter(ok);
+    if(vv.length < 5){ host.innerHTML = '<div class="gl-msg">Not enough history for this view.</div>'; return {}; }
+    var m = null, s = null;
+    if(mode === 'sd'){ m = mean(vv); s = sd(vv, m); }
+    var lo = Math.min.apply(null, vv), hi = Math.max.apply(null, vv);
+    if(mode === 'sd'){ lo = Math.min(lo, m - 2 * s); hi = Math.max(hi, m + 2 * s); }
+    if(mode === 'yoy'){ lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    var pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+    var n = D.length, X = function(i){ return L + (W - L - R) * i / Math.max(1, n - 1); }, Yp = function(v){ return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
+    var s2 = '<svg class="al-svg rc-svg" style="max-width:none;" viewBox="0 0 ' + W + ' ' + H + '">';
+    for(var g = 0; g <= 4; g++){ var gv = lo + (hi - lo) * g / 4, gy = Yp(gv); s2 += '<line class="ax" x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '"/><text class="m" x="' + (L - 6) + '" y="' + (gy + 4) + '" text-anchor="end">' + (Math.abs(gv) >= 1000 ? Math.round(gv).toLocaleString('en-IN') : f1(gv)) + (mode === 'yoy' ? '%' : '') + '</text>'; }
+    var lastY = -1; D.forEach(function(d, i){ var yr = d.slice(0, 4); if(yr !== lastY){ lastY = yr; var step = n > 500 ? 2 : 1; if(+yr % step === 0 || n < 300) s2 += '<text class="m" x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + yr + '</text>'; } });
+    if(mode === 'sd'){
+      s2 += '<rect x="' + L + '" y="' + Yp(m + s) + '" width="' + (W - L - R) + '" height="' + (Yp(m - s) - Yp(m + s)) + '" fill="' + o.c + '" opacity=".10"/>';
+      [[2, '#c0392b'], [1, '#d97706'], [-1, '#d97706'], [-2, '#1f8f4e']].forEach(function(b){ var v = m + b[0] * s; s2 += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Yp(v) + '" y2="' + Yp(v) + '" stroke="' + b[1] + '" stroke-dasharray="4 4" stroke-width="1"/><text class="m" x="' + (W - R - 2) + '" y="' + (Yp(v) - 3) + '" text-anchor="end">' + (b[0] > 0 ? '+' : '') + b[0] + 'σ ' + f1(v) + '</text>'; });
+      s2 += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Yp(m) + '" y2="' + Yp(m) + '" stroke="var(--ink)" stroke-width="1.4"/><text class="m" x="' + (L + 4) + '" y="' + (Yp(m) - 4) + '">mean ' + f1(m) + '</text>';
+    }
+    var pts = []; Y.forEach(function(v, i){ if(ok(v)) pts.push([X(i), Yp(v)]); });
+    if(mode === 'yoy'){
+      var z = Yp(0), pos = pts.map(function(p){ return p[0] + ',' + p[1]; }).join(' ');
+      s2 += '<defs><clipPath id="cu' + o.id + '"><rect x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (z - T) + '"/></clipPath><clipPath id="cd' + o.id + '"><rect x="' + L + '" y="' + z + '" width="' + (W - L - R) + '" height="' + (H - B - z) + '"/></clipPath></defs>';
+      var area = 'M' + pts[0][0] + ',' + z + ' L' + pos.replace(/ /g, ' L') + ' L' + pts[pts.length - 1][0] + ',' + z + ' Z';
+      s2 += '<path d="' + area + '" fill="#1f8f4e" opacity=".35" clip-path="url(#cu' + o.id + ')"/><path d="' + area + '" fill="#c0392b" opacity=".35" clip-path="url(#cd' + o.id + ')"/><line x1="' + L + '" x2="' + (W - R) + '" y1="' + z + '" y2="' + z + '" stroke="var(--ink)" stroke-width="1"/>';
+    }
+    s2 += '<polyline fill="none" stroke="' + o.c + '" stroke-width="' + (mode === 'yoy' ? 1.4 : 2) + '" points="' + pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>';
+    s2 += '<line class="rc-v" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--muted)" stroke-width="1" style="display:none"/><circle class="rc-d" r="4" fill="' + o.c + '" style="display:none"/><rect class="rc-hit" x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="transparent"/></svg><div class="al-tip rc-tip" style="position:absolute;display:none;"></div>';
+    host.style.position = 'relative'; host.innerHTML = s2;
+    var svg = host.querySelector('svg'), tip = host.querySelector('.rc-tip'), vl = svg.querySelector('.rc-v'), dot = svg.querySelector('.rc-d');
+    svg.querySelector('.rc-hit').addEventListener('mousemove', function(e){
+      var r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, i = Math.round((px - L) / (W - L - R) * (n - 1)); i = Math.max(0, Math.min(n - 1, i));
+      if(!ok(Y[i])) return; var xx = X(i), yy = Yp(Y[i]);
+      vl.setAttribute('x1', xx); vl.setAttribute('x2', xx); vl.style.display = ''; dot.setAttribute('cx', xx); dot.setAttribute('cy', yy); dot.style.display = '';
+      var t = D[i] + '<br><b>' + o.name + ' ' + (mode === 'yoy' ? sg(Y[i]) + '% YoY' : f1(Y[i])) + '</b>';
+      if(mode === 'yoy') t += '<br>level ' + f1(RAW[i]);
+      if(mode === 'sd') t += '<br>' + ((Y[i] - m) / s >= 0 ? '+' : '') + f1((Y[i] - m) / s) + 'σ from mean ' + f1(m);
+      tip.innerHTML = t; tip.style.display = 'block'; tip.style.position = 'absolute';
+      var hx = (xx / W) * r.width, hy = (yy / H) * r.height; tip.style.left = Math.min(r.width - 160, Math.max(0, hx + 12)) + 'px'; tip.style.top = Math.max(0, hy - 56) + 'px';
+    });
+    svg.querySelector('.rc-hit').addEventListener('mouseleave', function(){ tip.style.display = 'none'; vl.style.display = 'none'; dot.style.display = 'none'; });
+    return {m: m, s: s, last: Y[Y.length - 1], vv: vv};
+  }
+  function pctile(a, v){ var c = a.filter(function(x){ return x <= v; }).length; return c / a.length * 100; }
+  function render(){
+    var D = S.D; chips();
+    var x = cur(), eps = x.px.map(function(p, i){ return ok(p) && ok(x.pe[i]) && x.pe[i] > 0 ? p / x.pe[i] : null; }), hasPx = x.px.some(ok);
+    $('rc-asof').textContent = 'updated ' + D.updated;
+    $('rc-msg').hidden = true; $('rc-body').hidden = false;
+    var lab = {line: '', yoy: ' — % change vs a year ago', sd: ' — with mean and ±1σ / ±2σ bands'}[S.mode];
+    $('rc-t1').textContent = x.l + ' — index level' + lab; $('rc-t2').textContent = x.l + ' — P/E (trailing)' + lab; $('rc-t3').textContent = x.l + ' — EPS (index level ÷ P/E)' + lab;
+    var h = x.d;
+    if(hasPx) draw($('rc-c1'), h, x.px, {c: '#4f46e5', name: 'Index', id: 1}); else $('rc-c1').innerHTML = '<div class="gl-msg">Index level not available for this index.</div>';
+    var rp = draw($('rc-c2'), h, x.pe, {c: '#0d9488', name: 'P/E', id: 2});
+    if(hasPx) draw($('rc-c3'), h, eps, {c: '#d97706', name: 'EPS', id: 3}); else $('rc-c3').innerHTML = '<div class="gl-msg">EPS needs the index level.</div>';
+    // KPIs over selected period
+    var from = S.rng === '0' ? 0 : Math.max(0, h.length - Math.round(+S.rng * 52)), pe = x.pe.slice(from).filter(ok), cp = x.pe[x.pe.length - 1], m = mean(pe), s = sd(pe, m);
+    var e = eps.filter(ok), e0 = eps[eps.length - 1], eY = eps[eps.length - 53], e3 = eps[eps.length - 157];
+    var T = function(k, v, d){ return '<div class="mtile"><div class="k">' + k + '</div><div class="v" style="font-size:20px;">' + v + '</div><div class="d">' + d + '</div></div>'; };
+    $('rc-kpi').innerHTML = T('P/E now', f1(cp) + 'x', 'as of ' + h[h.length - 1]) + T('Average P/E', f1(m) + 'x', (S.rng === '0' ? 'full history' : S.rng + 'Y') + ' · ±1σ ' + f1(m - s) + '–' + f1(m + s)) +
+      T('P/E vs mean', ((cp - m) / s >= 0 ? '+' : '') + f1((cp - m) / s) + 'σ', f1((cp / m - 1) * 100) + '% vs mean · ' + 'percentile ' + Math.round(pctile(pe, cp))) +
+      T('EPS (index)', hasPx ? f1(e0) : '–', hasPx ? 'YoY ' + sg(ok(eY) ? (e0 / eY - 1) * 100 : null) + '%' : '') + T('EPS 3Y CAGR', hasPx && ok(e3) ? sg((Math.pow(e0 / e3, 1 / 3) - 1) * 100) + '%' : '–', 'earnings behind the index') +
+      T('Index YoY', hasPx ? sg((x.px[x.px.length - 1] / x.px[x.px.length - 53] - 1) * 100) + '%' : '–', 'price change, 1 year');
+    $('rc-note').innerHTML = 'P/E: NSE\'s published index P/E (trailing). Index level: ' + (hasPx ? 'NSE / Yahoo Finance' : 'n/a') + '. EPS is derived as index level ÷ P/E, so it is the index\'s earnings per unit of index. Weekly (Friday) data. Hover a chart for values.' + ((D.missing && D.missing.length) ? '<br>Not available yet: ' + D.missing.join(', ') + '.' : '');
+  }
+  function chips(){
+    $('rc-mode').innerHTML = MODES.map(function(m){ return '<button type="button" class="echip" data-m="' + m[0] + '" aria-pressed="' + (S.mode === m[0]) + '">' + m[1] + '</button>'; }).join(' ');
+    $('rc-rng').innerHTML = RNG.map(function(m){ return '<button type="button" class="echip" data-r="' + m[0] + '" aria-pressed="' + (S.rng === m[0]) + '">' + m[1] + '</button>'; }).join(' ');
+    var gs = {}; S.D.indices.forEach(function(x){ (gs[x.g] = gs[x.g] || []).push(x); });
+    $('rc-idx').innerHTML = Object.keys(gs).map(function(g){ return '<optgroup label="' + g + '">' + gs[g].map(function(x){ return '<option value="' + x.k + '"' + (x.k === S.k ? ' selected' : '') + '>' + x.l + '</option>'; }).join('') + '</optgroup>'; }).join('');
+  }
+  function init(){
+    fetch('data/ratio_charts.json?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).catch(function(){ return null; }).then(function(j){
+      if(!j || !j.indices || !j.indices.length){ $('rc-msg').innerHTML = 'No data yet. In GitHub open <b>Actions → Update ratio charts → Run workflow</b>, wait for the green tick, then reload.'; return; }
+      S.D = j; if(!cur() || cur().k !== S.k) S.k = j.indices[0].k; render(); });
+    var P = $('panel-ratio');
+    P.addEventListener('click', function(e){ var b = e.target.closest('[data-m],[data-r]'); if(!b || !S.D) return; if(b.dataset.m) S.mode = b.dataset.m; else S.rng = b.dataset.r; render(); });
+    P.addEventListener('change', function(e){ if(e.target.id === 'rc-idx' && S.D){ S.k = e.target.value; render(); } });
+  }
+  document.querySelectorAll('[data-panel="ratio"]').forEach(function(b){ b.addEventListener('click', function(){ if(!S.started){ S.started = true; init(); } }); });
 })();
 
 </script>
