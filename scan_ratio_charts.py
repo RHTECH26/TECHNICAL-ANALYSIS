@@ -126,22 +126,29 @@ def nse_series(name):
     return pe, px
 
 
+_SER = {}
+
+
+def load_bundle():
+    import glob
+    fs = sorted(glob.glob("index_pe/*.json"))
+    print("index_pe folder: " + (", ".join(fs) if fs else "NO .json FILE FOUND - upload index_pe_all.json into a folder called index_pe in the main folder of the repo"), flush=True)
+    for p in fs:
+        try:
+            _SER.update(json.load(open(p)).get("series", {}))
+        except Exception as e:
+            print("   cannot read", p, str(e)[:80])
+    print("   indices inside: %d" % len(_SER), flush=True)
+
+
 def bundle(names):
-    """index_pe/index_pe_all.json made by the browser helper (get_index_pe.js)"""
-    p = "index_pe/index_pe_all.json"
-    if not os.path.exists(p):
-        return None, None
-    try:
-        ser = json.load(open(p)).get("series", {})
-    except Exception as e:
-        print("   cannot read", p, str(e)[:80])
-        return None, None
+    """index_pe/*.json made by the browser helper (get_index_pe.js)"""
     for nm in names:
-        x = ser.get(nm)
+        x = _SER.get(nm)
         if x and x.get("d"):
             pe = {pdate(d): v for d, v in zip(x["d"], x["pe"]) if v}
             px = {pdate(d): v for d, v in zip(x["d"], x["px"]) if v}
-            print("   using index_pe_all.json:", nm, len(pe), "weekly points")
+            print("   using the uploaded file:", nm, len(pe), "weekly points")
             return pe, px
     return None, None
 
@@ -208,6 +215,7 @@ def main():
         SES.get("https://www.niftyindices.com/", headers={"User-Agent": HDR["User-Agent"]}, timeout=40)
     except Exception as e:
         print("niftyindices home page:", str(e)[:100])
+    load_bundle()
     res, bad = [], []
     for k, label, grp, names, ysyms in INDICES:
         print(label, flush=True)
