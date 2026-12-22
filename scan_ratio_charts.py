@@ -2,6 +2,7 @@
 Ratio charts: index price, P/E and EPS history  ->  data/ratio_charts.json
 
 Yahoo Finance has index PRICES but no history of index P/E or EPS, so:
+  * Easiest when GitHub is blocked: run get_index_pe.js once in your own browser and upload index_pe_all.json to index_pe/
   * P/E history   : NSE's own index P/E series (niftyindices.com "Historical PE/PB/Div-yield" - the numbers NSE publishes)
   * price history : niftyindices.com, falling back to Yahoo Finance
   * EPS           : index price / index P/E  (the earnings behind the index)
@@ -70,7 +71,12 @@ def fnum(v):
         return None
 
 
+BLOCKED = [False]
+
+
 def nse_call(endpoint, name, a, b):
+    if BLOCKED[0]:
+        return None
     body = {"cinfo": "{'name':'%s','startDate':'%s','endDate':'%s','indexName':'%s'}" % (name, a.strftime("%d-%b-%Y"), b.strftime("%d-%b-%Y"), name)}
     last = None
     for k in range(3):
@@ -80,7 +86,12 @@ def nse_call(endpoint, name, a, b):
                 last = "HTTP %s" % r.status_code
                 time.sleep(2 + 3 * k)
                 continue
-            d = r.json().get("d")
+            try:
+                d = r.json().get("d")
+            except Exception:
+                BLOCKED[0] = True
+                print("   niftyindices.com sent a web page instead of data - it blocks GitHub. Skipping the automatic download.")
+                return None
             return json.loads(d) if isinstance(d, str) else (d or [])
         except Exception as e:
             last = str(e)[:80]
@@ -113,6 +124,26 @@ def nse_series(name):
                     store[dt] = v
         y += 4
     return pe, px
+
+
+def bundle(names):
+    """index_pe/index_pe_all.json made by the browser helper (get_index_pe.js)"""
+    p = "index_pe/index_pe_all.json"
+    if not os.path.exists(p):
+        return None, None
+    try:
+        ser = json.load(open(p)).get("series", {})
+    except Exception as e:
+        print("   cannot read", p, str(e)[:80])
+        return None, None
+    for nm in names:
+        x = ser.get(nm)
+        if x and x.get("d"):
+            pe = {pdate(d): v for d, v in zip(x["d"], x["pe"]) if v}
+            px = {pdate(d): v for d, v in zip(x["d"], x["px"]) if v}
+            print("   using index_pe_all.json:", nm, len(pe), "weekly points")
+            return pe, px
+    return None, None
 
 
 def local_csv(name):
@@ -182,7 +213,12 @@ def main():
         print(label, flush=True)
         pe = px = None
         used = None
+        pe, px = bundle(names)
+        if pe:
+            used = names[0]
         for nm in names:
+            if pe:
+                break
             pe, px = local_csv(nm)
             if pe:
                 used = nm
