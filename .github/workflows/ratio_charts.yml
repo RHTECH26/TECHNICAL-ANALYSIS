@@ -1,0 +1,29 @@
+name: Update ratio charts
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 13 * * 6'
+permissions:
+  contents: write
+concurrency:
+  group: ratio-charts
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests yfinance pandas
+      - run: python scan_ratio_charts.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add data/ratio_charts.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update ratio charts"
+          for i in 1 2 3 4 5 6; do git pull --rebase -X theirs origin main && git push && break || sleep $((i*6)); done
