@@ -42,7 +42,7 @@ INDICES = [
 HDR = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
        "Content-Type": "application/json; charset=UTF-8", "Accept": "application/json, text/javascript, */*; q=0.01", "X-Requested-With": "XMLHttpRequest",
        "Origin": "https://www.niftyindices.com", "Referer": "https://www.niftyindices.com/reports/historical-data"}
-BASE = "https://www.niftyindices.com/Backpage.aspx/"
+BASE = "https://www.niftyindices.com/BackPage/"
 SES = requests.Session()
 
 
