@@ -251,6 +251,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   <button role="tab" aria-selected="false" data-panel="ratio" hidden style="display:none">Ratio</button>
   <button role="tab" aria-selected="false" data-panel="bwl">BUY Watchlist</button>
   <button role="tab" aria-selected="false" data-panel="alloc">Index Allocation Analysis</button>
+  <button role="tab" aria-selected="false" data-panel="quant">Quant Portfolio</button>
   <button role="tab" aria-selected="false" data-panel="ps">Portfolio Scanner</button>
   <button role="tab" aria-selected="false" data-panel="rhgo">RH Global Opportunities</button>
 </nav>
@@ -1254,69 +1255,6 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   </div>
 </section>
 
-<!-- ================= MODEL PORTFOLIO ================= -->
-<section class="panel mp-my-mode" id="panel-mp">
-  <div class="card" id="mp-my-card">
-    <h4>Momentum stock portfolio<span class="asof" id="my-asof"></span></h4>
-    <div class="tm-datarow"><span class="tm-dot" id="my-dot"></span><span id="my-status">Loading prices…</span></div>
-    <div class="my-sync" id="my-bk-bar"></div>
-    <div class="tilerow" id="my-kpis" style="margin-top:12px;"></div>
-    <div class="my-actions">
-      <button type="button" class="echip" id="my-add" aria-pressed="true">＋ Add trade</button>
-      <label class="my-cap" title="The money this portfolio started with. Returns, cash and CAGR are measured on it.">Capital ₹ <input type="text" id="my-cap" inputmode="decimal" value="2,00,00,000" autocomplete="off"></label>
-      <span style="flex:1;"></span>
-      <button type="button" class="echip" id="my-exp-json" title="One file with your current holdings and your historical trades. Use Import to restore it on any browser.">⬇ Download backup</button>
-      <button type="button" class="echip" id="my-exp-csv" title="Opens in Excel: current holdings and historical trades with their gains.">⬇ Excel (CSV)</button>
-      <button type="button" class="echip" id="my-import">⬆ Import</button><input type="file" id="my-file" accept=".json,.csv,application/json,text/csv" hidden>
-      <button type="button" class="echip" id="my-clear">Clear all</button>
-    </div>
-    <div class="my-form" id="my-form" hidden>
-      <div class="my-form-title" id="my-form-title">Add a trade</div>
-      <div class="my-grid">
-        <label>Stock<input type="text" id="my-sym" list="my-symlist" placeholder="e.g. RELIANCE" autocomplete="off" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:100%; box-sizing:border-box;"><datalist id="my-symlist"></datalist><span class="my-hint" id="my-name"></span></label>
-        <label>Buy date<input type="date" id="my-bd" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:100%; box-sizing:border-box;"></label>
-        <label>Buy price (₹)<input type="number" id="my-bp" step="any" min="0" placeholder="0.00" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:100%; box-sizing:border-box;"></label>
-        <label>Quantity<input type="number" id="my-qty" step="any" min="0" placeholder="0" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:100%; box-sizing:border-box;"></label>
-        <label>Sell date <span class="my-opt">(blank if still held)</span><input type="date" id="my-sd" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:100%; box-sizing:border-box;"></label>
-        <label>Sell price (₹)<input type="number" id="my-sp" step="any" min="0" placeholder="0.00" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:100%; box-sizing:border-box;"></label>
-        <label id="my-sq-wrap">Quantity sold <span class="my-opt">(blank = all)</span><input type="number" id="my-sq" step="any" min="0" placeholder="all" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:100%; box-sizing:border-box;"></label>
-        <label>Remark <span class="my-opt">(optional)</span><input type="text" id="my-note" maxlength="120" placeholder="e.g. target hit" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:100%; box-sizing:border-box;"></label>
-      </div>
-      <div class="my-form-foot"><span class="my-err" id="my-err"></span><span style="flex:1;"></span>
-        <button type="button" class="echip" id="my-cancel">Cancel</button>
-        <button type="button" class="echip" id="my-save" aria-pressed="true">Save trade</button></div>
-    </div>
-
-    <div class="mp-sub" style="margin-top:20px;">Current holdings <span class="sm" id="my-open-count"></span></div>
-    <div class="gtm-scroll" style="max-height:520px;"><table class="mp-table" id="my-open"></table></div>
-
-    <div class="mp-sub" style="margin-top:24px;">Performance</div>
-    <div class="my-chart my-perfbox" id="my-perfbox">
-      <div class="my-perf-head"><div class="my-chart-t" style="margin:0;">Momentum stock portfolio vs Nifty 500</div>
-        <span style="flex:1;"></span>
-        <span class="mp-seg" id="my-perf-mode"><button type="button" class="echip" data-m="idx" aria-pressed="true">Indexed to 100</button><button type="button" class="echip" data-m="val" aria-pressed="false">Value (₹)</button></span>
-        <span class="mp-seg" id="my-perf-range"><button type="button" class="echip" data-r="3" aria-pressed="false">3M</button><button type="button" class="echip" data-r="6" aria-pressed="false">6M</button><button type="button" class="echip" data-r="12" aria-pressed="false">1Y</button><button type="button" class="echip" data-r="36" aria-pressed="false">3Y</button><button type="button" class="echip" data-r="0" aria-pressed="true">All</button></span></div>
-      <div class="my-perf-stats" id="my-perf-stats"></div>
-      <div class="my-chart-b" style="height:320px;"><canvas id="my-c-perf"></canvas><div class="my-perf-msg" id="my-perf-msg"></div></div>
-    </div>
-    <div class="my-perf" style="margin-top:14px;">
-      <div class="gtm-scroll my-ratios"><table class="mp-table" id="my-ratios"></table></div>
-      <div class="my-charts">
-        <div class="my-chart"><div class="my-chart-t">Cumulative realised gain / loss (₹)</div><div class="my-chart-b"><canvas id="my-c-cum"></canvas></div></div>
-        <div class="my-chart"><div class="my-chart-t">Return on each closed trade (%)</div><div class="my-chart-b"><canvas id="my-c-trade"></canvas></div></div>
-        <div class="my-chart"><div class="my-chart-t">Realised gain / loss by month (₹)</div><div class="my-chart-b"><canvas id="my-c-month"></canvas></div></div>
-        <div class="my-chart"><div class="my-chart-t">Current holdings by value</div><div class="my-chart-b"><canvas id="my-c-alloc"></canvas></div></div>
-        <div class="my-chart my-wide"><div class="my-chart-t">Open holdings: unrealised return (%)</div><div class="my-chart-b"><canvas id="my-c-open"></canvas></div></div>
-        <div class="my-chart my-wide"><div class="my-chart-t">Number of stocks held over time</div><div class="my-chart-b"><canvas id="my-c-pos"></canvas></div></div>
-      </div>
-    </div>
-
-    <div class="mp-sub" style="margin-top:24px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">Historical trades <span class="sm" id="my-closed-count"></span>
-      <input type="text" id="my-search" class="gtm-search-input" placeholder="Search by symbol…" style="margin:0 0 0 auto; max-width:240px;" /></div>
-    <div class="gtm-scroll" style="max-height:560px;"><table class="mp-table" id="my-closed"></table></div>
-  </div>
-</section>
-
 <!-- ================= RH GLOBAL OPPORTUNITIES ================= -->
 <section class="panel" id="panel-bwl">
   <div class="card" id="bwl-card">
@@ -1401,6 +1339,58 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
         <h5>Holdings <span class="al-sub" id="al-hcount"></span></h5>
         <div class="al-ctl"><input type="search" id="al-q" class="ps-in" placeholder="Search stock / sector…" style="min-width:220px;"><span id="al-filters"></span><span style="flex:1;"></span><button type="button" class="echip" id="al-csv">⬇ Excel (CSV)</button></div>
         <div class="gtm-scroll" style="max-height:520px;"><table class="mp-table al-table" id="al-htab"></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="panel" id="panel-quant">
+  <div class="card">
+    <h4>Quant portfolio<span class="asof" id="qp-asof"></span></h4>
+    <div class="bk-chips" id="qp-uni"></div>
+    <div class="al-ctl">
+      <span class="ps-lab">Quant model</span>
+      <select id="qp-model" class="ps-in" style="min-width:290px;"></select>
+      <span class="al-badge" id="qp-lvl"></span>
+      <span style="flex:1;"></span>
+      <button type="button" class="echip" id="qp-howbtn" aria-pressed="false">How it works &amp; limits</button>
+    </div>
+    <div class="al-card" id="qp-how" hidden></div>
+    <div class="gl-msg" id="qp-msg">Loading…</div>
+    <div id="qp-body" hidden>
+      <div id="qp-alert"></div>
+      <div class="bwl-stats" id="qp-kpi"></div>
+      <div class="al-card">
+        <h5>Growth of 100 <span class="al-sub" id="qp-csub"></span></h5>
+        <div class="al-ctl">
+          <span id="qp-rng"></span>
+          <button type="button" class="echip" id="qp-log" aria-pressed="false">Log scale</button>
+          <span class="al-sub">Tick boxes in the table below to overlay up to 4 models</span>
+        </div>
+        <div id="qp-eq" style="position:relative;"></div>
+      </div>
+      <div class="al-grid">
+        <div class="al-card"><h5>Drawdown from peak</h5><div id="qp-dd" style="position:relative;"></div></div>
+        <div class="al-card"><h5>Calendar-year returns <span class="al-sub">model vs benchmark</span></h5><div id="qp-yr" style="position:relative;"></div></div>
+      </div>
+      <div class="al-card" id="qp-mlbox" hidden></div>
+      <div class="al-card" style="margin-top:14px;">
+        <h5>All models for this universe <span class="al-sub">click a name to open it · same assumptions for every model</span></h5>
+        <div class="gtm-scroll" style="max-height:520px;"><table class="mp-table al-table" id="qp-board"></table></div>
+        <div class="al-note" id="qp-boardnote"></div>
+      </div>
+      <div class="al-grid">
+        <div class="al-card"><h5 id="qp-htitle">Portfolio held now</h5><div class="gtm-scroll" style="max-height:520px;"><table class="mp-table al-table" id="qp-hold"></table></div></div>
+        <div class="al-card"><h5>Detailed statistics</h5><div class="gtm-scroll" style="max-height:520px;"><table class="mp-table al-table" id="qp-stats"></table></div></div>
+      </div>
+      <div class="al-card" style="margin-top:14px;">
+        <h5>Changes log <span class="al-sub">what this model changed at recent rebalances</span></h5>
+        <div class="gtm-scroll" style="max-height:260px;"><table class="mp-table al-table" id="qp-log-t"></table></div>
+      </div>
+      <div class="al-card" style="margin-top:14px;">
+        <h5>Back-tested transactions <span class="al-sub" id="qp-txn"></span></h5>
+        <div class="al-ctl"><input type="search" id="qp-q" class="ps-in" placeholder="Search symbol…" style="min-width:200px;"><span id="qp-act"></span><span style="flex:1;"></span><button type="button" class="echip" id="qp-csv">⬇ Excel (CSV)</button></div>
+        <div class="gtm-scroll" style="max-height:520px;"><table class="mp-table al-table" id="qp-tx"></table></div>
+        <div style="margin-top:6px;"><button type="button" class="echip" id="qp-more">Show more</button></div>
       </div>
     </div>
   </div>
@@ -3470,63 +3460,6 @@ html[data-locked="1"]{overflow:hidden;}
 .rh-gate-card button{width:100%; padding:11px 12px; border:none; border-radius:9px; background:var(--saffron); color:#1a1200; font-weight:700; font-size:14px; cursor:pointer;}
 .rh-gate-card button:disabled{opacity:.55; cursor:not-allowed;}
 .rh-gate-msg{min-height:18px; margin-top:12px; font-size:12px; color:var(--bad);}
-/* ===== Model Portfolio ===== */
-.mp-config{display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 14px;}
-.mp-pill{font-size:11px; padding:4px 10px; border-radius:99px; background:var(--surface-3); color:var(--ink-soft); border:1px solid var(--line);}
-.mp-bar{display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; margin:16px 0 8px;}
-.mp-seg{display:flex; gap:8px; flex-wrap:wrap;}
-.mp-sub{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; margin:12px 0 6px;}
-.mp-table{border-collapse:collapse; width:100%; font-size:13px;}
-.mp-table th{position:sticky; top:0; background:var(--surface-2); z-index:2; text-align:right; padding:9px 12px; white-space:nowrap; font-weight:700; color:var(--ink-soft); border-bottom:1px solid var(--line-strong); font-size:11.5px; text-transform:uppercase; letter-spacing:.04em;}
-.mp-table th.l, .mp-table td.l{text-align:left;}
-.mp-table td{padding:8px 12px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums;}
-.mp-table tr.grp td{background:var(--surface-2); color:var(--muted); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; font-weight:700; text-align:left;}
-.mp-table td .sym{font-weight:700; color:var(--ink);}
-.mp-table td .nm{display:block; font-size:10.5px; color:var(--muted); font-weight:400; margin-top:1px; max-width:200px; overflow:hidden; text-overflow:ellipsis;}
-.mp-heat td{text-align:center; padding:7px 6px; min-width:54px; font-size:12px;}
-.mp-heat td.y{font-weight:700; color:var(--ink); background:var(--surface-2);}
-.mp-live-sum{display:flex; flex-wrap:wrap; gap:18px; margin:6px 0 12px; font-size:13px; color:var(--ink-soft);}
-.mp-live-sum b{color:var(--ink); font-variant-numeric:tabular-nums;}
-.mp-badge{display:inline-block; font-size:9.5px; font-weight:800; letter-spacing:.06em; padding:2px 7px; border-radius:99px; background:var(--bad); color:#fff; margin-left:6px;}
-#mp-kpis{grid-template-columns:repeat(5,minmax(0,1fr)); margin-top:4px;}
-@media (min-width:1700px){ #mp-kpis{grid-template-columns:repeat(10,minmax(0,1fr));} }
-@media (max-width:720px){ #mp-kpis{grid-template-columns:repeat(2,minmax(0,1fr));} .mp-table td, .mp-table th{padding:7px 8px;} }
-#mp-pnl{grid-template-columns:repeat(4,minmax(0,1fr));}
-@media (max-width:720px){ #mp-pnl{grid-template-columns:repeat(2,minmax(0,1fr));} }
-.mp-table tr.tot td{background:var(--surface-2); font-weight:700; border-top:1px solid var(--line-strong);}
-.mp-todo{border:1px solid var(--saffron); background:rgba(255,153,51,0.06); border-radius:12px; padding:14px 16px 12px; margin:14px 0 18px;}
-.mp-todo-head{display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:10px;}
-#mp-todo-date{font-size:11px; color:var(--muted); font-family:"JetBrains Mono",monospace; text-align:right;}
-.mp-todo-title{font-size:12px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--saffron);}
-.mp-todo-cols{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-bottom:14px;}
-@media (max-width:720px){ .mp-todo-cols{grid-template-columns:1fr;} }
-.mp-col-h{font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding-bottom:6px; margin-bottom:4px; border-bottom:1px solid var(--line);}
-.mp-col-h .mp-cnt{display:inline-block; min-width:18px; text-align:center; margin-left:6px; padding:0 6px; border-radius:99px; background:var(--surface-3); color:var(--ink); font-size:10.5px;}
-.mp-todo-row{display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; padding:7px 0; border-bottom:1px solid var(--line);}
-.mp-todo-row:last-child{border-bottom:none;}
-.mp-todo-row .sym{font-weight:700; color:var(--ink);}
-.mp-todo-row .nm{font-size:11px; color:var(--muted);}
-.mp-todo-row .meta{width:100%; font-size:11.5px; color:var(--ink-soft);}
-.mp-todo-empty{font-size:12.5px; color:var(--muted); padding:8px 0;}
-.mp-todo-skip{font-size:11px; color:var(--muted); margin-top:6px;}
-.mp-recent-head{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin:6px 0 8px;}
-.mp-act{display:inline-block; font-size:10px; font-weight:800; letter-spacing:.06em; padding:2px 8px; border-radius:99px; color:#fff;}
-.mp-act.buy{background:var(--good);} .mp-act.sell{background:var(--bad);}
-.mp-new{display:inline-block; font-size:9.5px; font-weight:800; letter-spacing:.06em; padding:2px 7px; border-radius:99px; background:var(--saffron); color:#1a1200; margin-left:6px;}
-.mp-table tr.recent td{background:rgba(255,153,51,0.08);}
-#panel-mp #mp-bt-card{display:none;}
-#panel-mp.mp-bt-mode #mp-bt-card{display:block;}
-#panel-mp.mp-bt-mode > .card:not(.mp-first):not(#mp-bt-card){display:none;}
-#panel-mp.mp-bt-mode .mp-first > *:not(h4):not(#mp-switch){display:none;}
-.mp-st{display:inline-block; font-size:10px; font-weight:800; letter-spacing:.05em; padding:2px 8px; border-radius:99px;}
-.mp-st.open{background:var(--saffron); color:#1a1200;}
-.mp-st.closed{background:var(--surface-3); color:var(--ink-soft);}
-#mp-bt-table th.sortable{cursor:pointer; user-select:none; white-space:nowrap;}
-#mp-bt-table td.rem{font-size:11.5px; color:var(--ink-soft); white-space:normal; min-width:190px;}
-#panel-mp #mp-my-card{display:none;}
-#panel-mp.mp-my-mode #mp-my-card{display:block;}
-#panel-mp.mp-my-mode > .card:not(.mp-first):not(#mp-my-card){display:none;}
-#panel-mp.mp-my-mode .mp-first > *:not(h4):not(#mp-switch){display:none;}
 .bwl-rules{border:1px solid var(--line); background:var(--surface-2); border-radius:10px; padding:14px 16px; font-size:13px; color:var(--ink-soft); line-height:1.55;}
 .bwl-rules > b{color:var(--ink);}
 .bwl-r3{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; margin:10px 0 8px;}
@@ -3542,48 +3475,6 @@ html[data-locked="1"]{overflow:hidden;}
 .gl-note li{margin:3px 0;}
 
 
-@media (min-width:900px){ #my-kpis{grid-template-columns:repeat(4,minmax(0,1fr)) !important;} }
-#my-ratios th,#my-ratios td{white-space:normal; padding:7px 10px;}
-#my-ratios td:first-child{width:46%;}
-#my-ratios td .nm{display:block; font-size:10.5px; color:var(--muted); line-height:1.25;}
-#my-ratios{min-width:0;}
-.gtm-scroll.my-ratios{max-height:none; overflow:visible;}
-.my-actions{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0 6px;}
-.my-form{border:1px solid var(--saffron); background:rgba(255,153,51,0.06); border-radius:12px; padding:14px 16px 12px; margin:10px 0 6px;}
-.my-form[hidden]{display:none;}
-.my-form-title{font-size:12px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--saffron); margin-bottom:10px;}
-.my-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px 14px;}
-.my-grid label{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--ink-soft); font-weight:600;}
-.my-opt{font-weight:400; color:var(--muted); font-size:11px;}
-.my-hint{font-size:11px; color:var(--muted); font-weight:400; min-height:14px;}
-.my-form-foot{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px;}
-.my-err{color:var(--bad); font-size:12.5px; font-weight:600;}
-.my-perf{display:grid; grid-template-columns:minmax(280px,340px) minmax(0,1fr); gap:16px; align-items:start;}
-@media (max-width:1000px){ .my-perf{grid-template-columns:1fr;} }
-.my-charts{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px;}
-.my-chart{border:1px solid var(--line); border-radius:10px; padding:10px 12px 8px; background:var(--surface);}
-.my-chart.my-wide{grid-column:1/-1;}
-.my-chart-t{font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:6px;}
-.my-chart-b{position:relative; height:230px;}
-.my-chart.my-wide .my-chart-b{height:260px;}
-.my-chart[data-empty="1"] .my-chart-b::after{content:"Not enough trades yet"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12.5px;}
-.my-chart[data-empty="1"] canvas{visibility:hidden;}
-.my-btn{border:none; background:none; cursor:pointer; color:var(--ink-soft); font-size:12px; font-weight:700; padding:3px 7px; border-radius:6px;}
-.my-btn:hover{background:var(--surface-3); color:var(--ink);}
-.my-btn.sell{color:var(--saffron);}
-.my-btn.del:hover{color:var(--bad);}
-#my-open th.sortable,#my-closed th.sortable{cursor:pointer; user-select:none; white-space:nowrap;}
-.my-cap{display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:var(--ink-soft); margin-left:8px;}
-.my-cap input{width:130px; padding:6px 9px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; font-weight:600; text-align:right;}
-.my-sync{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:10px 0 4px; font-size:12.5px; color:var(--ink-soft);}
-.my-sync:empty{display:none;}
-.my-sync .warn{color:var(--bad); font-weight:700;}
-.my-sync.warnbar{border:1px solid var(--bad); background:rgba(214,69,69,0.08); border-radius:10px; padding:9px 12px;}
-.my-perfbox{margin-bottom:6px;}
-.my-perf-head{display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; margin-bottom:6px;}
-.my-perf-stats{display:flex; flex-wrap:wrap; gap:4px 18px; font-size:12.5px; color:var(--ink-soft); margin:2px 0 8px;}
-.my-perf-msg{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:0 24px; color:var(--muted); font-size:12.5px;}
-.my-perf-msg:empty{display:none;}
 .rs-subnav{display:flex; gap:8px; flex-wrap:wrap; margin:0 0 20px; padding-bottom:14px; border-bottom:1px solid var(--line);}
 .rs-subpanel{display:none;}
 .rs-subpanel.active{display:block; animation:fade .3s ease;}
@@ -3942,552 +3833,7 @@ html[data-locked="1"]{overflow:hidden;}
   setInterval(function(){ if(started && !document.hidden && $('crs-body').offsetParent) load(); }, 5*60*1000);
 })();
 </script>
-<script>
-(function(){
-  var KEY = 'rh-my-portfolio-v1';
-  var PRICE_URL = 'https://raw.githubusercontent.com/rhtech26/TECHNICAL-ANALYSIS/live-prices/prices.json';
-  var $ = function(i){ return document.getElementById(i); };
-  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  var DEFAULT_CAP = 20000000, K = DEFAULT_CAP, T = [], P = null, editId = null, started = false, charts = {}, sortS = {open:{k:'val', asc:false}, closed:{k:'sd', asc:false}};
-  var HB = 'https://raw.githubusercontent.com/rhtech26/TECHNICAL-ANALYSIS/live-history/', HIST = {cal:null, H:{}, req:{}, err:'', loadingCal:false}, PERF = null, perfMode = 'idx', perfRange = 0;
 
-  // ================= storage =================
-  function load(){ try{ var j = JSON.parse(localStorage.getItem(KEY) || 'null'); T = (j && j.trades) ? j.trades : []; K = (j && j.capital > 0) ? j.capital : DEFAULT_CAP; }catch(e){ T = []; K = DEFAULT_CAP; } }
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify({version:2, capital:K, trades:T})); return true; }catch(e){ alert('Could not save in this browser (storage is blocked or full). Use Backup (JSON) to keep your data.'); return false; } }
-  function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-
-  // ================= helpers =================
-  function dayNum(iso){ var p = String(iso).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5; }
-  function todayISO(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  function validISO(v){ return /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v + 'T00:00:00Z')) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v; }
-  function dshort(iso){ if(!iso) return '—'; var m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], p = iso.split('-'); return p[2] + ' ' + m[+p[1] - 1] + ' ' + p[0]; }
-  function grp(v, d){ return Math.abs(v).toLocaleString('en-IN', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0}); }
-  function rs(v, d){ return v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : '') + '₹' + grp(v, d == null ? 0 : d); }
-  function srs(v, d){ return v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + '₹' + grp(v, d == null ? 0 : d); }
-  function money(v){ if(v == null || !isFinite(v)) return '—'; var a = Math.abs(v), sg = v < 0 ? '−' : ''; return sg + '₹' + (a >= 1e7 ? (a / 1e7).toFixed(2) + ' Cr' : a >= 1e5 ? (a / 1e5).toFixed(2) + ' L' : grp(a, 0)); }
-  function smoney(v){ if(v == null || !isFinite(v)) return '—'; return (v > 0 ? '+' : '') + money(v); }
-  function pc(v, d){ return v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d == null ? 2 : d) + '%'; }
-  function cls(v){ return v == null || !isFinite(v) ? '' : v > 0 ? 'up' : v < 0 ? 'down' : ''; }
-  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
-  function normSym(v){ return String(v || '').trim().toUpperCase().replace(/^NSE:/, '').replace(/\.NS$/, '').replace(/\s+/g, ''); }
-
-  // ================= calculations (pure) =================
-  function xirr(fl){
-    if(fl.length < 2) return null;
-    var pos = fl.some(function(f){ return f[1] > 0; }), neg = fl.some(function(f){ return f[1] < 0; });
-    if(!pos || !neg) return null;
-    var t0 = Math.min.apply(null, fl.map(function(f){ return f[0]; })), t1 = Math.max.apply(null, fl.map(function(f){ return f[0]; }));
-    if(t1 - t0 < 30) return null;                                        // too short to annualise
-    function npv(r){ return fl.reduce(function(s, f){ return s + f[1] / Math.pow(1 + r, (f[0] - t0) / 365); }, 0); }
-    var lo = -0.99, hi = 10, flo = npv(lo), fhi = npv(hi);
-    if(flo * fhi > 0){ hi = 1000; fhi = npv(hi); if(flo * fhi > 0) return null; }
-    for(var i = 0; i < 300; i++){
-      var mid = (lo + hi) / 2, fm = npv(mid);
-      if(Math.abs(fm) < 1e-7) return mid * 100;
-      if(flo * fm < 0){ hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
-    }
-    return (lo + hi) / 2 * 100;
-  }
-  function positionsInfo(trades){
-    var ev = {}, cnt = {}, series = [], max = 0, maxDate = null;
-    trades.forEach(function(t){ (ev[t.bd] = ev[t.bd] || []).push([t.sym, 1]); if(t.sd) (ev[t.sd] = ev[t.sd] || []).push([t.sym, -1]); });
-    Object.keys(ev).sort().forEach(function(d){
-      ev[d].forEach(function(e){ cnt[e[0]] = (cnt[e[0]] || 0) + e[1]; });
-      var n = Object.keys(cnt).filter(function(k){ return cnt[k] > 0; }).length;       // distinct stocks held at the end of that day
-      series.push([d, n]); if(n > max){ max = n; maxDate = d; }
-    });
-    var now = Object.keys(cnt).filter(function(k){ return cnt[k] > 0; }).length;
-    var avg = null;
-    if(series.length){ var tot = 0, span = 0; for(var i = 0; i < series.length; i++){ var d0 = dayNum(series[i][0]), d1 = i + 1 < series.length ? dayNum(series[i + 1][0]) : dayNum(todayISO()); tot += series[i][1] * Math.max(0, d1 - d0); span += Math.max(0, d1 - d0); } avg = span ? tot / span : null; }
-    return {now:now, max:max, maxDate:maxDate, series:series, avg:avg};
-  }
-  // portfolio value (holdings at the day's close + cash) on a fixed capital, against the Nifty 500 with the same capital from the same day
-  function buildPerf(trades, cap, cal, H){
-    var dates = cal.dates, bench = cal.bench, n = dates.length;
-    if(!n || !trades.length) return null;
-    function idxOf(iso){ var lo = 0, hi = n; while(lo < hi){ var m = (lo + hi) >> 1; if(dates[m] < iso) lo = m + 1; else hi = m; } return lo; }
-    var hold = new Array(n).fill(0), cash = new Array(n).fill(0), flowIn = new Array(n + 1).fill(0), missing = {}, first = n, cache = {};
-    function series(sym){
-      if(cache[sym] !== undefined) return cache[sym];
-      var h = H[sym]; if(!h || !h.c || !h.c.length){ cache[sym] = null; return null; }
-      var arr = new Array(n).fill(null), last = null;
-      for(var i = 0; i < n; i++){ var j = i - h.o; if(j >= 0){ var v = j < h.c.length ? h.c[j] : null; if(v != null) last = v; arr[i] = last; } }     // before the first data day: none; gaps and days after the last data day: the last known close
-      cache[sym] = arr; return arr;
-    }
-    trades.forEach(function(t){
-      var bi = idxOf(t.bd); if(bi >= n) return;
-      var si = t.sd ? idxOf(t.sd) : n; if(si < bi) si = bi;
-      first = Math.min(first, bi);
-      var arr = series(t.sym);
-      for(var i = bi; i < Math.min(si, n); i++){
-        var px = arr ? arr[i] : null;
-        if(px == null){ px = t.bp; missing[t.sym] = 1; }                  // no history for that day: valued at the buy price
-        hold[i] += px * t.qty;
-      }
-      flowIn[bi] -= t.bp * t.qty; if(si < n) flowIn[si] += t.sp * t.qty;
-    });
-    if(first >= n) return null;
-    var run = cap, minCash = cap, minCashDate = null, V = new Array(n);
-    for(var i = 0; i < n; i++){ run += flowIn[i]; cash[i] = run; V[i] = hold[i] + run; if(run < minCash){ minCash = run; minCashDate = dates[i]; } }
-    var s0 = Math.max(0, first - 1);
-    return {dates:dates, V:V, N:bench, hold:hold, cash:cash, s0:s0, minCash:minCash, minCashDate:minCashDate, missing:Object.keys(missing).sort(), cap:cap};
-  }
-  function perfMetrics(PF, from){
-    var s = from == null ? PF.s0 : from, n = PF.dates.length, V = PF.V, B = PF.N;
-    var days = dayNum(PF.dates[n - 1]) - dayNum(PF.dates[s]);
-    var pr = V[n - 1] / V[s] - 1, br = B[n - 1] / B[s] - 1;
-    function dd(arr){ var pk = -Infinity, m = 0; for(var i = s; i < n; i++){ if(arr[i] > pk) pk = arr[i]; var d = arr[i] / pk - 1; if(d < m) m = d; } return m * 100; }
-    var rets = []; for(var i = s + 1; i < n; i++) rets.push(V[i] / V[i - 1] - 1);
-    var mean = rets.reduce(function(a, b){ return a + b; }, 0) / (rets.length || 1), sd = Math.sqrt(rets.reduce(function(a, b){ return a + (b - mean) * (b - mean); }, 0) / (rets.length > 1 ? rets.length - 1 : 1));
-    var vol = sd * Math.sqrt(252) * 100, sharpe = sd ? (mean * 252 - 0.06) / (sd * Math.sqrt(252)) : null;
-    return {days:days, ret:pr * 100, bret:br * 100, cagr:days >= 90 ? (Math.pow(1 + pr, 365 / days) - 1) * 100 : null, bcagr:days >= 90 ? (Math.pow(1 + br, 365 / days) - 1) * 100 : null,
-            dd:dd(V), bdd:dd(B), vol:vol, sharpe:sharpe};
-  }
-  function compute(trades, PR, cap){
-    var asof = PR ? PR.asof : null, pm = PR ? PR.p : {}, ref = asof || todayISO();
-    var open = [], closed = [];
-    trades.forEach(function(t){
-      var cost = t.bp * t.qty, pr = pm[t.sym];
-      if(t.sd){
-        closed.push({id:t.id, sym:t.sym, name:pr ? pr[0] : '', bd:t.bd, bp:t.bp, qty:t.qty, sd:t.sd, sp:t.sp, cost:cost, pnl:(t.sp - t.bp) * t.qty,
-                     pct:(t.sp / t.bp - 1) * 100, days:Math.round(dayNum(t.sd) - dayNum(t.bd)), note:t.note || ''});
-      } else {
-        var last = pr ? pr[1] : null, prev = pr ? pr[2] : null, pdate = pr ? pr[3] : null;
-        var val = last != null ? last * t.qty : cost, dayPnl = null, dayBase = 0;
-        if(last != null && pdate === asof){
-          if(t.bd > pdate){ dayPnl = 0; }
-          else { var rf = (t.bd === pdate) ? t.bp : prev; dayPnl = (last - rf) * t.qty; dayBase = rf * t.qty; }
-        }
-        open.push({id:t.id, sym:t.sym, name:pr ? pr[0] : '', bd:t.bd, bp:t.bp, qty:t.qty, cost:cost, last:last, val:val, pnl:val - cost, pct:(val / cost - 1) * 100,
-                   dayPnl:dayPnl, dayBase:dayBase, dayPct:(dayPnl != null && dayBase) ? dayPnl / dayBase * 100 : null, days:Math.round(dayNum(ref) - dayNum(t.bd)), hasPrice:last != null, note:t.note || ''});
-      }
-    });
-    var invested = open.reduce(function(a, r){ return a + r.cost; }, 0), value = open.reduce(function(a, r){ return a + r.val; }, 0);
-    open.forEach(function(r){ r.w = value ? r.val / value * 100 : 0; });
-    var realised = closed.reduce(function(a, r){ return a + r.pnl; }, 0), unreal = value - invested, deployed = invested + closed.reduce(function(a, r){ return a + r.cost; }, 0);
-    var day = open.reduce(function(a, r){ return a + (r.dayPnl || 0); }, 0), dayBase = open.reduce(function(a, r){ return a + r.dayBase; }, 0);
-    var fl = [];
-    trades.forEach(function(t){ fl.push([dayNum(t.bd), -t.bp * t.qty]); if(t.sd) fl.push([dayNum(t.sd), t.sp * t.qty]); });
-    open.forEach(function(r){ fl.push([dayNum(ref), r.val]); });
-    var capital = cap || DEFAULT_CAP, cashNow = capital - invested + realised;
-    var sum = {capital:capital, cash:cashNow, pv:value + cashNow, totalPctCap:(realised + unreal) / capital * 100, pos:positionsInfo(trades), invested:invested, value:value, unreal:unreal, unrealPct:invested ? unreal / invested * 100 : null, realised:realised, total:realised + unreal,
-               totalPct:deployed ? (realised + unreal) / deployed * 100 : null, deployed:deployed, day:day, dayBase:dayBase, dayPct:dayBase ? day / dayBase * 100 : null,
-               xirr:xirr(fl), nOpen:open.length, nClosed:closed.length, noPrice:open.filter(function(r){ return !r.hasPrice; }).length};
-    // ratios on the closed trades
-    var wins = closed.filter(function(r){ return r.pnl > 0; }), loss = closed.filter(function(r){ return r.pnl <= 0; });
-    var avg = function(a, f){ return a.length ? a.reduce(function(t, r){ return t + f(r); }, 0) / a.length : null; };
-    var gW = avg(wins, function(r){ return r.pct; }), gL = avg(loss, function(r){ return r.pct; });
-    var sW = wins.reduce(function(t, r){ return t + r.pnl; }, 0), sL = loss.reduce(function(t, r){ return t + r.pnl; }, 0);
-    var ord = closed.slice().sort(function(a, b){ return a.sd < b.sd ? -1 : a.sd > b.sd ? 1 : (a.bd < b.bd ? -1 : a.bd > b.bd ? 1 : 0); });
-    var bestRun = 0, worstRun = 0, rw = 0, rl = 0;
-    ord.forEach(function(r){ if(r.pnl > 0){ rw++; rl = 0; } else { rl++; rw = 0; } bestRun = Math.max(bestRun, rw); worstRun = Math.max(worstRun, rl); });
-    var best = closed.length ? closed.reduce(function(m, r){ return r.pct > m.pct ? r : m; }) : null, worst = closed.length ? closed.reduce(function(m, r){ return r.pct < m.pct ? r : m; }) : null;
-    var top5 = open.slice().sort(function(a, b){ return b.val - a.val; }).slice(0, 5).reduce(function(a, r){ return a + r.w; }, 0);
-    var ratios = {n:closed.length, wins:wins.length, losses:loss.length, win:closed.length ? wins.length / closed.length * 100 : null, avgGain:gW, avgLoss:gL,
-                  payoff:(gW != null && gL) ? gW / Math.abs(gL) : null, pf:sL ? sW / Math.abs(sL) : null, exp:avg(closed, function(r){ return r.pct; }), expRs:avg(closed, function(r){ return r.pnl; }),
-                  avgDays:avg(closed, function(r){ return r.days; }), best:best, worst:worst, winStreak:bestRun, loseStreak:worstRun, openDays:avg(open, function(r){ return r.days; }),
-                  maxW:open.length ? Math.max.apply(null, open.map(function(r){ return r.w; })) : null, top5:open.length ? top5 : null};
-    return {open:open, closed:closed, sum:sum, ratios:ratios};
-  }
-
-  // ================= rendering =================
-  var C = null;
-  function tile(k, v, sub, vc){ return '<div class="mtile"><div class="k">' + k + '</div><div class="v ' + (vc || '') + '">' + v + '</div><div class="d">' + sub + '</div></div>'; }
-  function renderTiles(){
-    var S = C.sum, R = C.ratios, pm = PERF ? perfMetrics(PERF) : null, po = S.pos;
-    var posSub = po.max ? 'most at one time: ' + po.max + (po.maxDate ? ' (' + dshort(po.maxDate) + ')' : '') : 'no trades yet';
-    var hasTrades = S.nOpen || S.nClosed;
-    $('my-kpis').innerHTML =
-      tile("Today's gain / loss", S.dayPct == null && !S.dayBase ? '—' : smoney(S.day), S.dayPct == null ? (P ? 'no holdings priced today' : 'prices not loaded') : pc(S.dayPct) + ' on yesterday’s value', cls(S.day)) +
-      tile('Portfolio value', hasTrades ? money(S.pv) : money(S.capital), 'holdings + cash, on ' + money(S.capital) + ' capital', '') +
-      tile('Total gain / loss', hasTrades ? smoney(S.total) : '—', hasTrades ? pc(S.totalPctCap) + ' of capital' : '', cls(S.total)) +
-      tile('CAGR', pm && pm.cagr != null ? pc(pm.cagr, 1) : '—', pm ? (pm.cagr != null ? 'Nifty 500 ' + pc(pm.bcagr, 1) + ' over the same days' : 'needs 90+ days of history') : (HIST.err ? 'price history not loaded' : (hasTrades ? 'loading price history…' : 'add trades first')), pm && pm.cagr != null ? cls(pm.cagr - pm.bcagr) : '') +
-      tile('Holdings value', S.nOpen ? money(S.value) : '—', S.nOpen + ' lot' + (S.nOpen === 1 ? '' : 's') + ' · cost ' + money(S.invested), '') +
-      tile('Cash', money(S.cash), (S.cash / S.capital * 100).toFixed(1) + '% of capital' + (S.cash < 0 ? ' · buys exceed the capital' : ''), S.cash < 0 ? 'down' : '') +
-      tile('Positions', String(po.now) + ' now', posSub + (po.avg != null ? ' · average ' + po.avg.toFixed(1) : ''), '') +
-      tile('Max drawdown', pm ? pc(pm.dd, 1) : '—', pm ? 'Nifty 500 ' + pc(pm.bdd, 1) : '', pm ? cls(pm.dd - pm.bdd) : '') +
-      tile('Unrealised gain / loss', S.nOpen ? smoney(S.unreal) : '—', S.nOpen ? pc(S.unrealPct) + ' on cost' : '', cls(S.unreal)) +
-      tile('Realised gain / loss', S.nClosed ? smoney(S.realised) : '—', S.nClosed + ' closed trade' + (S.nClosed === 1 ? '' : 's'), cls(S.realised)) +
-      tile('Win rate', R.win == null ? '—' : R.win.toFixed(1) + '%', R.n ? R.wins + ' wins · ' + R.losses + ' losses' : 'no closed trades yet', '') +
-      tile('Return a year (XIRR)', S.xirr == null ? '—' : pc(S.xirr, 1), S.xirr == null ? 'needs 30+ days of history' : 'on the money deployed', cls(S.xirr));
-  }
-  function sortRows(rows, st, getter){
-    return rows.slice().sort(function(a, b){
-      var x = getter(a, st.k), y = getter(b, st.k);
-      if(x == null && y == null) return 0; if(x == null) return 1; if(y == null) return -1;
-      var c = typeof x === 'string' ? x.localeCompare(y) : x - y; return st.asc ? c : -c;
-    });
-  }
-  function th(cols, st){ return '<thead><tr>' + cols.map(function(c){ var ar = c[0] && st.k === c[0] ? (st.asc ? ' ▲' : ' ▼') : ''; return '<th class="' + (c[0] ? 'sortable ' : '') + c[2] + '"' + (c[0] ? ' data-k="' + c[0] + '"' : '') + '>' + c[1] + ar + '</th>'; }).join('') + '</tr></thead>'; }
-  var OPEN_COLS = [['sym','Stock','l'],['bd','Buy date','l'],['bp','Buy price',''],['qty','Qty',''],['cost','Invested',''],['last','CMP',''],['val','Current value',''],['pnl','Unrealised ₹',''],['pct','Unrealised %',''],
-                   ['dayPnl','Today ₹',''],['dayPct','Today %',''],['w','Weight',''],['days','Days',''],[null,'','']];
-  var CLOSED_COLS = [['sym','Stock','l'],['bd','Buy date','l'],['bp','Buy price',''],['qty','Qty',''],['sd','Sell date','l'],['sp','Sell price',''],['pnl','Gain / loss ₹',''],['pct','Gain / loss %',''],['days','Days',''],['note','Remark','l'],[null,'','']];
-  function stockCell(r){ return '<td class="l"><span class="sym">' + esc(r.sym) + '</span><span class="nm">' + esc(r.name) + '</span></td>'; }
-  function renderOpen(){
-    var rows = sortRows(C.open, sortS.open, function(r, k){ return r[k]; }), html = th(OPEN_COLS, sortS.open) + '<tbody>';
-    rows.forEach(function(r){
-      html += '<tr>' + stockCell(r) + '<td class="l">' + dshort(r.bd) + '</td><td>' + rs(r.bp, 2) + '</td><td>' + grp(r.qty, r.qty % 1 ? 2 : 0) + '</td><td>' + rs(r.cost) + '</td>' +
-        '<td>' + (r.hasPrice ? rs(r.last, 2) : '<span class="nm" style="display:inline;" title="This symbol is not in the price list">no price</span>') + '</td><td>' + rs(r.val) + '</td>' +
-        '<td class="' + cls(r.pnl) + '">' + srs(r.pnl) + '</td><td class="' + cls(r.pnl) + '">' + pc(r.pct) + '</td>' +
-        '<td class="' + cls(r.dayPnl) + '">' + (r.dayPnl == null ? '—' : srs(r.dayPnl)) + '</td><td class="' + cls(r.dayPnl) + '">' + (r.dayPct == null ? '—' : pc(r.dayPct)) + '</td>' +
-        '<td>' + r.w.toFixed(1) + '%</td><td>' + r.days + '</td><td class="l" style="white-space:nowrap;"><button class="my-btn sell" data-a="sell" data-id="' + r.id + '">Sell</button><button class="my-btn" data-a="edit" data-id="' + r.id + '">Edit</button><button class="my-btn del" data-a="del" data-id="' + r.id + '">Delete</button></td></tr>';
-    });
-    if(!rows.length) html += '<tr><td colspan="' + OPEN_COLS.length + '" class="l" style="color:var(--muted); padding:16px;">No holdings yet. Click “＋ Add trade” to enter your first one.</td></tr>';
-    else {
-      var S = C.sum;
-      html += '<tr class="tot"><td class="l">Total</td><td></td><td></td><td></td><td>' + rs(S.invested) + '</td><td></td><td>' + rs(S.value) + '</td><td class="' + cls(S.unreal) + '">' + srs(S.unreal) + '</td><td class="' + cls(S.unreal) + '">' + pc(S.unrealPct) + '</td>' +
-        '<td class="' + cls(S.day) + '">' + (S.dayBase ? srs(S.day) : '—') + '</td><td class="' + cls(S.day) + '">' + (S.dayPct == null ? '—' : pc(S.dayPct)) + '</td><td>100%</td><td></td><td></td></tr>';
-    }
-    $('my-open').innerHTML = html + '</tbody>';
-    $('my-open-count').textContent = rows.length ? rows.length + ' lot' + (rows.length === 1 ? '' : 's') : '';
-  }
-  function renderClosed(){
-    var q = $('my-search').value.trim().toUpperCase();
-    var rows = sortRows(C.closed.filter(function(r){ return !q || (r.sym + ' ' + r.name.toUpperCase()).indexOf(q) > -1; }), sortS.closed, function(r, k){ return r[k]; });
-    var html = th(CLOSED_COLS, sortS.closed) + '<tbody>';
-    rows.forEach(function(r){
-      html += '<tr>' + stockCell(r) + '<td class="l">' + dshort(r.bd) + '</td><td>' + rs(r.bp, 2) + '</td><td>' + grp(r.qty, r.qty % 1 ? 2 : 0) + '</td><td class="l">' + dshort(r.sd) + '</td><td>' + rs(r.sp, 2) + '</td>' +
-        '<td class="' + cls(r.pnl) + '">' + srs(r.pnl) + '</td><td class="' + cls(r.pnl) + '">' + pc(r.pct) + '</td><td>' + r.days + '</td><td class="l rem">' + esc(r.note) + '</td>' +
-        '<td class="l" style="white-space:nowrap;"><button class="my-btn" data-a="edit" data-id="' + r.id + '">Edit</button><button class="my-btn del" data-a="del" data-id="' + r.id + '">Delete</button></td></tr>';
-    });
-    if(!rows.length) html += '<tr><td colspan="' + CLOSED_COLS.length + '" class="l" style="color:var(--muted); padding:16px;">' + (C.closed.length ? 'No trades match.' : 'No closed trades yet.') + '</td></tr>';
-    else {
-      var tp = rows.reduce(function(a, r){ return a + r.pnl; }, 0);
-      html += '<tr class="tot"><td class="l">Total</td><td></td><td></td><td></td><td></td><td></td><td class="' + cls(tp) + '">' + srs(tp) + '</td><td></td><td></td><td></td><td></td></tr>';
-    }
-    $('my-closed').innerHTML = html + '</tbody>';
-    $('my-closed-count').textContent = C.closed.length ? C.closed.length + ' trade' + (C.closed.length === 1 ? '' : 's') : '';
-  }
-  function perfRows(){
-    if(!PERF) return '<tr><td class="l" colspan="2" style="color:var(--muted); white-space:normal;">' + esc(HIST.err || (T.length ? 'Loading price history…' : 'Add trades to see CAGR, drawdown and the Nifty 500 comparison.')) + '</td></tr>';
-    var m = perfMetrics(PERF);
-    function row(k, v, sub){ return '<tr><td class="l">' + k + '</td><td>' + v + (sub ? '<span class="nm" style="display:block;">' + sub + '</span>' : '') + '</td></tr>'; }
-    return row('CAGR on capital', m.cagr == null ? '—' : '<span class="' + cls(m.cagr) + '">' + pc(m.cagr, 1) + '</span>', m.cagr == null ? 'needs 90+ days' : 'from ' + dshort(PERF.dates[PERF.s0])) +
-      row('Nifty 500 CAGR', m.bcagr == null ? '—' : pc(m.bcagr, 1), 'same capital, same days') +
-      row('Ahead of Nifty 500 by', m.cagr == null ? '—' : '<span class="' + cls(m.cagr - m.bcagr) + '">' + (m.cagr - m.bcagr > 0 ? '+' : '') + (m.cagr - m.bcagr).toFixed(1) + ' pts a year</span>', '') +
-      row('Total return', '<span class="' + cls(m.ret) + '">' + pc(m.ret, 1) + '</span>', 'Nifty 500 ' + pc(m.bret, 1)) +
-      row('Max drawdown', pc(m.dd, 1), 'Nifty 500 ' + pc(m.bdd, 1)) +
-      row('Volatility', m.vol.toFixed(1) + '%', 'a year') +
-      row('Sharpe ratio', m.sharpe == null ? '—' : m.sharpe.toFixed(2), 'risk-free rate 6%');
-  }
-  function renderRatios(){
-    var R = C.ratios, S = C.sum;
-    function row(k, v, sub){ return '<tr><td class="l">' + k + '</td><td>' + v + (sub ? '<span class="nm" style="display:block;">' + sub + '</span>' : '') + '</td></tr>'; }
-    var n = R.n;
-    $('my-ratios').innerHTML = '<thead><tr><th class="l">Ratio</th><th>Value</th></tr></thead><tbody>' +
-      row('Closed trades', n ? String(n) : '—') +
-      row('Win rate', R.win == null ? '—' : R.win.toFixed(1) + '%', n ? R.wins + ' wins · ' + R.losses + ' losses' : '') +
-      row('Average gain', R.avgGain == null ? '—' : '<span class="up">' + pc(R.avgGain) + '</span>', 'per winning trade') +
-      row('Average loss', R.avgLoss == null ? '—' : '<span class="down">' + pc(R.avgLoss) + '</span>', 'per losing trade') +
-      row('Payoff ratio', R.payoff == null ? '—' : R.payoff.toFixed(2), 'average gain ÷ average loss') +
-      row('Profit factor', R.pf == null ? '—' : R.pf.toFixed(2), 'total gains ÷ total losses (₹)') +
-      row('Average per trade', R.exp == null ? '—' : '<span class="' + cls(R.exp) + '">' + pc(R.exp) + '</span>', R.expRs == null ? '' : srs(R.expRs) + ' a trade') +
-      row('Average days held', R.avgDays == null ? '—' : String(Math.round(R.avgDays)), 'closed trades') +
-      row('Best trade', R.best ? '<span class="up">' + pc(R.best.pct) + '</span>' : '—', R.best ? esc(R.best.sym) : '') +
-      row('Worst trade', R.worst ? '<span class="down">' + pc(R.worst.pct) + '</span>' : '—', R.worst ? esc(R.worst.sym) : '') +
-      row('Longest winning run', n ? R.winStreak + ' trade' + (R.winStreak === 1 ? '' : 's') : '—') +
-      row('Longest losing run', n ? R.loseStreak + ' trade' + (R.loseStreak === 1 ? '' : 's') : '—') +
-      row('Return a year (XIRR)', S.xirr == null ? '—' : '<span class="' + cls(S.xirr) + '">' + pc(S.xirr, 1) + '</span>', 'money-weighted, all trades') +
-      perfRows() +
-      row('Most positions at one time', S.pos.max ? String(S.pos.max) : '—', S.pos.maxDate ? dshort(S.pos.maxDate) : '') +
-      row('Positions now', String(S.pos.now), S.pos.avg != null ? 'average ' + S.pos.avg.toFixed(1) + ' over the period' : '') +
-      row('Largest holding', R.maxW == null ? '—' : R.maxW.toFixed(1) + '%', 'of current value') +
-      row('Top 5 holdings', R.top5 == null ? '—' : R.top5.toFixed(1) + '%', 'of current value') +
-      row('Average days held (open)', R.openDays == null ? '—' : String(Math.round(R.openDays)), 'current holdings') + '</tbody>';
-  }
-  // ----- charts -----
-  function mk(id, empty, cfg){
-    var el = $(id); if(!el) return; var box = el.closest('.my-chart');
-    if(charts[id]){ charts[id].destroy(); charts[id] = null; }
-    box.setAttribute('data-empty', empty ? '1' : '0');
-    if(empty || !window.Chart) return;
-    charts[id] = new Chart(el, cfg);
-  }
-  // ----- price history (for the performance chart) -----
-  function fnOf(sym){ return String(sym).replace(/[^A-Za-z0-9]/g, '_'); }
-  function recomputePerf(){ PERF = (HIST.cal && T.length) ? buildPerf(T, K, HIST.cal, HIST.H) : null; }
-  function ensureHistory(){
-    if(!T.length) return;
-    var d = todayISO();
-    if(!HIST.cal){
-      if(HIST.loadingCal || HIST.calTried) return;
-      HIST.loadingCal = true; HIST.calTried = true;
-      fetch(HB + 'cal.json?d=' + d, {cache:'no-cache'}).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ HIST.cal = j; HIST.err = ''; })
-        .catch(function(){ HIST.err = 'Price history is not available yet. Run “Update Price History (My Portfolio)” once in GitHub (Actions tab).'; })
-        .then(function(){ HIST.loadingCal = false; if(HIST.cal) ensureHistory(); render(); });
-      return;
-    }
-    var need = Object.keys(T.reduce(function(a, t){ a[t.sym] = 1; return a; }, {})).filter(function(s){ return !HIST.req[s]; });
-    if(!need.length) return;
-    Promise.all(need.map(function(s){
-      HIST.req[s] = 1;
-      return fetch(HB + 'h/' + fnOf(s) + '.json?d=' + d).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ HIST.H[s] = j; }).catch(function(){ HIST.H[s] = null; });
-    })).then(function(){ render(); });
-  }
-  function perfStart(){
-    var n = PERF.dates.length, s = PERF.s0;
-    if(perfRange > 0){ var d = new Date(PERF.dates[n - 1] + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - perfRange); var iso = d.toISOString().slice(0, 10), i = 0; while(i < n && PERF.dates[i] < iso) i++; s = Math.max(s, i); }
-    return s;
-  }
-  function renderPerfChart(){
-    if(!$('panel-mp').classList.contains('mp-my-mode')) return;
-    var msg = $('my-perf-msg'), st = $('my-perf-stats');
-    if(charts.perf){ charts.perf.destroy(); charts.perf = null; }
-    if(!PERF){ msg.textContent = HIST.err || (T.length ? 'Loading price history…' : 'Add trades to see how the portfolio compares with the Nifty 500.'); st.innerHTML = ''; return; }
-    msg.textContent = '';
-    var s = perfStart(), n = PERF.dates.length, V0 = PERF.V[s], B0 = PERF.N[s], labels = PERF.dates.slice(s), pv = [], bv = [];
-    for(var i = s; i < n; i++){
-      if(perfMode === 'idx'){ pv.push(+(PERF.V[i] / V0 * 100).toFixed(2)); bv.push(+(PERF.N[i] / B0 * 100).toFixed(2)); }
-      else { pv.push(Math.round(PERF.V[i])); bv.push(Math.round(V0 * PERF.N[i] / B0)); }
-    }
-    var pr = (PERF.V[n - 1] / V0 - 1) * 100, br = (PERF.N[n - 1] / B0 - 1) * 100, diff = pr - br;
-    st.innerHTML = '<span>Portfolio <b class="' + cls(pr) + '">' + pc(pr, 1) + '</b></span><span>Nifty 500 <b class="' + cls(br) + '">' + pc(br, 1) + '</b></span><span>' + (diff >= 0 ? 'Ahead by ' : 'Behind by ') + '<b class="' + cls(diff) + '">' + Math.abs(diff).toFixed(1) + ' pts</b></span><span class="nm" style="display:inline;">' + dshort(PERF.dates[s]) + ' to ' + dshort(PERF.dates[n - 1]) + '</span>' +
-      (PERF.minCash < 0 ? '<span class="down">Buys exceeded the capital by ' + money(-PERF.minCash) + ' (' + dshort(PERF.minCashDate) + ')</span>' : '') +
-      (PERF.missing.length ? '<span class="nm" style="display:inline;">No price history for ' + esc(PERF.missing.join(', ')) + ': valued at the buy price</span>' : '');
-    var ink = css('--ink-soft'), mut = css('--muted'), line = css('--line'), sf = css('--saffron') || '#ff9933';
-    var lakh = function(v){ var a = Math.abs(v), sg = v < 0 ? '-' : ''; return sg + (a >= 1e7 ? (a / 1e7).toFixed(2) + ' Cr' : a >= 1e5 ? (a / 1e5).toFixed(1) + ' L' : a); };
-    charts.perf = new Chart($('my-c-perf'), {type:'line', data:{labels:labels, datasets:[
-      {label:'Momentum stock portfolio', data:pv, borderColor:sf, backgroundColor:sf, borderWidth:2, pointRadius:0, tension:0},
-      {label:'Nifty 500' + (perfMode === 'val' ? ' (same capital)' : ''), data:bv, borderColor:mut, backgroundColor:mut, borderWidth:1.6, pointRadius:0, tension:0}]},
-      options:{responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode:'index', intersect:false}, plugins:{legend:{labels:{color:ink, boxWidth:12}}, tooltip:{callbacks:{label:function(c){ return ' ' + c.dataset.label + ': ' + (perfMode === 'idx' ? c.parsed.y.toFixed(1) : rs(c.parsed.y)); }}}},
-        scales:{x:{ticks:{color:mut, maxTicksLimit:8, autoSkip:true, callback:function(v){ var l = this.getLabelForValue(v); return l ? l.slice(0, 7) : ''; }}, grid:{display:false}}, y:{ticks:{color:mut, maxTicksLimit:7, callback:function(v){ return perfMode === 'idx' ? v : lakh(v); }}, grid:{color:line}}}}});
-  }
-  function renderCharts(){
-    if(!$('panel-mp').classList.contains('mp-my-mode')) return;
-    var ink = css('--ink-soft'), mut = css('--muted'), line = css('--line'), good = css('--good') || '#2e9e5b', bad = css('--bad') || '#d64545', sf = css('--saffron') || '#ff9933';
-    var common = {responsive:true, maintainAspectRatio:false, animation:false, plugins:{legend:{display:false}}};
-    var axis = function(fmt){ return {ticks:{color:mut, maxTicksLimit:7, callback:fmt}, grid:{color:line}}; };
-    var xAxis = {ticks:{color:mut, maxTicksLimit:8, autoSkip:true}, grid:{display:false}};
-    var lakh = function(v){ var a = Math.abs(v), sg = v < 0 ? '-' : ''; return sg + (a >= 1e7 ? (a / 1e7).toFixed(1) + ' Cr' : a >= 1e5 ? (a / 1e5).toFixed(1) + ' L' : a >= 1e3 ? (a / 1e3).toFixed(0) + 'K' : a); };
-    var ord = C.closed.slice().sort(function(a, b){ return a.sd < b.sd ? -1 : a.sd > b.sd ? 1 : 0; });
-    var run = 0, cum = ord.map(function(r){ run += r.pnl; return run; });
-    mk('my-c-cum', ord.length < 1, {type:'line', data:{labels:ord.map(function(r){ return r.sd; }), datasets:[{data:cum, borderColor:sf, backgroundColor:sf, borderWidth:2, pointRadius:ord.length < 40 ? 3 : 0, stepped:'before', fill:false}]},
-      options:Object.assign({}, common, {scales:{x:xAxis, y:axis(lakh)}, plugins:{legend:{display:false}, tooltip:{callbacks:{label:function(c){ return ' ' + srs(c.parsed.y); }}}}})});
-    mk('my-c-trade', ord.length < 1, {type:'bar', data:{labels:ord.map(function(r){ return r.sym; }), datasets:[{data:ord.map(function(r){ return +r.pct.toFixed(2); }), backgroundColor:ord.map(function(r){ return r.pct >= 0 ? good : bad; })}]},
-      options:Object.assign({}, common, {scales:{x:{ticks:{color:mut, maxTicksLimit:12, autoSkip:true}, grid:{display:false}}, y:axis(function(v){ return v + '%'; })}, plugins:{legend:{display:false}, tooltip:{callbacks:{label:function(c){ return ' ' + pc(c.parsed.y); }}}}})});
-    var months = {}; ord.forEach(function(r){ var k = r.sd.slice(0, 7); months[k] = (months[k] || 0) + r.pnl; });
-    var mk_ = Object.keys(months).sort();
-    mk('my-c-month', mk_.length < 1, {type:'bar', data:{labels:mk_, datasets:[{data:mk_.map(function(k){ return Math.round(months[k]); }), backgroundColor:mk_.map(function(k){ return months[k] >= 0 ? good : bad; })}]},
-      options:Object.assign({}, common, {scales:{x:xAxis, y:axis(lakh)}, plugins:{legend:{display:false}, tooltip:{callbacks:{label:function(c){ return ' ' + srs(c.parsed.y); }}}}})});
-    var by = {}; C.open.forEach(function(r){ var o = by[r.sym] || (by[r.sym] = {sym:r.sym, val:0, cost:0}); o.val += r.val; o.cost += r.cost; });
-    var arr = Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return b.val - a.val; });
-    var palette = ['#ff9933','#2e9e5b','#3b82c4','#b05fd0','#e0b000','#d64545','#14a7a0','#8a8f98','#c96f3b'];
-    var top = arr.slice(0, 8), rest = arr.slice(8).reduce(function(a, r){ return a + r.val; }, 0);
-    var labels = top.map(function(r){ return r.sym; }), vals = top.map(function(r){ return Math.round(r.val); });
-    if(rest > 0){ labels.push('Others'); vals.push(Math.round(rest)); }
-    mk('my-c-alloc', !arr.length, {type:'doughnut', data:{labels:labels, datasets:[{data:vals, backgroundColor:palette.slice(0, labels.length), borderWidth:0}]},
-      options:Object.assign({}, common, {cutout:'58%', plugins:{legend:{display:true, position:'right', labels:{color:ink, boxWidth:12}}, tooltip:{callbacks:{label:function(c){ var t = vals.reduce(function(a, b){ return a + b; }, 0); return ' ' + c.label + ': ' + rs(c.parsed) + ' (' + (c.parsed / t * 100).toFixed(1) + '%)'; }}}}})});
-    var ou = arr.map(function(r){ return {sym:r.sym, pct:(r.val / r.cost - 1) * 100}; }).sort(function(a, b){ return b.pct - a.pct; });
-    var ps = C.sum.pos.series.slice();
-    if(ps.length){ var lastD = (P && P.asof) || todayISO(); if(ps[ps.length - 1][0] < lastD) ps.push([lastD, C.sum.pos.now]); }
-    mk('my-c-pos', ps.length < 1, {type:'line', data:{labels:ps.map(function(p){ return p[0]; }), datasets:[{data:ps.map(function(p){ return p[1]; }), stepped:'before', borderColor:sf, backgroundColor:'rgba(255,153,51,0.15)', fill:true, borderWidth:2, pointRadius:ps.length < 60 ? 3 : 0}]},
-      options:Object.assign({}, common, {scales:{x:xAxis, y:{beginAtZero:true, ticks:{color:mut, precision:0, maxTicksLimit:8}, grid:{color:line}}}, plugins:{legend:{display:false}, tooltip:{callbacks:{label:function(c){ return ' ' + c.parsed.y + ' stocks held'; }}}}})});
-    renderPerfChart();
-    mk('my-c-open', !ou.length, {type:'bar', data:{labels:ou.map(function(r){ return r.sym; }), datasets:[{data:ou.map(function(r){ return +r.pct.toFixed(2); }), backgroundColor:ou.map(function(r){ return r.pct >= 0 ? good : bad; })}]},
-      options:Object.assign({}, common, {scales:{x:{ticks:{color:mut, autoSkip:false, maxRotation:60}, grid:{display:false}}, y:axis(function(v){ return v + '%'; })}, plugins:{legend:{display:false}, tooltip:{callbacks:{label:function(c){ return ' ' + pc(c.parsed.y); }}}}})});
-  }
-  function renderStatus(){
-    if(P){
-      var msg = 'Prices as of ' + P.asof + ' · updated ' + P.updated_ist;
-      if(C && C.sum.noPrice) msg += ' · ' + C.sum.noPrice + ' holding' + (C.sum.noPrice === 1 ? ' has' : 's have') + ' no price in the list and ' + (C.sum.noPrice === 1 ? 'is' : 'are') + ' shown at the buy price';
-      $('my-status').textContent = msg; $('my-dot').className = 'tm-dot live';
-    } else {
-      $('my-status').textContent = 'Prices not available yet. Run “Update Prices (My Portfolio)” once in GitHub (Actions tab). Until then holdings show at the buy price and today’s gain / loss is not available.'; $('my-dot').className = 'tm-dot';
-    }
-    $('my-asof').textContent = P ? 'prices as of ' + P.asof : '';
-  }
-  function render(){
-    C = compute(T, P, K); recomputePerf();
-    renderTiles(); renderOpen(); renderRatios(); renderClosed(); renderStatus(); renderBackup(); renderCharts(); ensureHistory();
-  }
-
-  // ================= the form =================
-  function setErr(m){ $('my-err').textContent = m || ''; }
-  function nameHint(){
-    var sy = normSym($('my-sym').value), pr = P && P.p[sy];
-    $('my-name').textContent = !sy ? '' : pr ? pr[0] + ' · last ₹' + grp(pr[1], 2) : (P ? 'Not in the price list: the value will use your buy price' : '');
-  }
-  function openForm(t, focusSell){
-    editId = t ? t.id : null; setErr('');
-    $('my-form-title').textContent = t ? (focusSell ? 'Sell: ' + t.sym : 'Edit trade: ' + t.sym) : 'Add a trade';
-    $('my-sym').value = t ? t.sym : ''; $('my-bd').value = t ? t.bd : ''; $('my-bp').value = t ? t.bp : ''; $('my-qty').value = t ? t.qty : '';
-    $('my-sd').value = t && t.sd ? t.sd : ''; $('my-sp').value = t && t.sp ? t.sp : ''; $('my-sq').value = ''; $('my-note').value = t ? (t.note || '') : '';
-    if(t && focusSell && !t.sd){
-      $('my-sd').value = (P && P.asof) ? P.asof : todayISO();
-      var pr = P && P.p[t.sym]; if(pr) $('my-sp').value = pr[1];
-    }
-    $('my-sq-wrap').style.display = (t && !t.sd) || !t ? '' : 'none';
-    $('my-save').textContent = t ? 'Save changes' : 'Save trade';
-    $('my-form').hidden = false; nameHint();
-    setTimeout(function(){ if(!$('my-form').contains(document.activeElement)) (focusSell ? $('my-sp') : $('my-sym')).focus(); $('my-form').scrollIntoView({block:'nearest', behavior:'smooth'}); }, 30);
-  }
-  function closeForm(){ $('my-form').hidden = true; editId = null; setErr(''); }
-  function readForm(){
-    var sym = normSym($('my-sym').value), bd = $('my-bd').value, bp = parseFloat($('my-bp').value), qty = parseFloat($('my-qty').value);
-    var sd = $('my-sd').value, sp = $('my-sp').value === '' ? NaN : parseFloat($('my-sp').value), sqRaw = $('my-sq').value, today = todayISO();
-    if(!sym) return {err:'Enter the stock symbol.'};
-    if(!validISO(bd)) return {err:'Enter the buy date.'};
-    if(bd > today) return {err:'The buy date cannot be in the future.'};
-    if(!(bp > 0)) return {err:'Enter the buy price.'};
-    if(!(qty > 0)) return {err:'Enter the quantity.'};
-    var hasSell = !!sd || !isNaN(sp);
-    if(hasSell){
-      if(!validISO(sd)) return {err:'Enter the sell date, or clear the sell price if you still hold it.'};
-      if(!(sp > 0)) return {err:'Enter the sell price, or clear the sell date if you still hold it.'};
-      if(sd < bd) return {err:'The sell date cannot be before the buy date.'};
-      if(sd > today) return {err:'The sell date cannot be in the future.'};
-    }
-    var sq = sqRaw === '' ? qty : parseFloat(sqRaw);
-    if(hasSell && !(sq > 0 && sq <= qty)) return {err:'Quantity sold must be more than 0 and not more than ' + qty + '.'};
-    return {sym:sym, bd:bd, bp:bp, qty:qty, sd:hasSell ? sd : null, sp:hasSell ? sp : null, sq:hasSell ? sq : null, note:$('my-note').value.trim()};
-  }
-  function saveForm(){
-    var f = readForm(); if(f.err){ setErr(f.err); return; }
-    var rec = {id:editId || newId(), sym:f.sym, bd:f.bd, bp:f.bp, qty:f.qty, note:f.note};
-    var extra = null;
-    if(f.sd){
-      rec.sd = f.sd; rec.sp = f.sp;
-      if(f.sq < f.qty){ rec.qty = f.sq; extra = {id:newId(), sym:f.sym, bd:f.bd, bp:f.bp, qty:+(f.qty - f.sq).toFixed(6), note:f.note}; }     // part sold: the rest stays as an open lot
-    }
-    if(editId){ var i = T.findIndex(function(t){ return t.id === editId; }); if(i < 0) return; T[i] = rec; } else T.push(rec);
-    if(extra) T.push(extra);
-    if(!save()) return;
-    closeForm(); render();
-  }
-  function act(a, id){
-    var t = T.find(function(x){ return x.id === id; }); if(!t) return;
-    if(a === 'edit') openForm(t, false);
-    else if(a === 'sell') openForm(t, true);
-    else if(a === 'del' && confirm('Delete this trade (' + t.sym + ', bought ' + dshort(t.bd) + ')?')){ T = T.filter(function(x){ return x.id !== id; }); save(); render(); }
-  }
-
-  // ================= backup / import =================
-  function download(name, text, type){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:type})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
-  function csvq(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
-  function lastBackup(){ try{ return localStorage.getItem('rh-my-lastbackup') || ''; }catch(e){ return ''; } }
-  function markBackup(){ try{ localStorage.setItem('rh-my-lastbackup', todayISO()); }catch(e){} renderBackup(); }
-  function renderBackup(){
-    var bar = $('my-bk-bar'); if(!bar) return;
-    if(!T.length){ bar.innerHTML = ''; bar.className = 'my-sync'; return; }
-    var lb = lastBackup(), age = lb ? Math.round(dayNum(todayISO()) - dayNum(lb)) : null, stale = age == null || age > 7;
-    bar.className = 'my-sync' + (stale ? ' warnbar' : '');
-    bar.innerHTML = (stale ? '<span class="warn">⚠ ' + (age == null ? 'No backup downloaded yet.' : 'Last backup was ' + age + ' days ago.') + '</span>' : '<span>💾 Last backup downloaded ' + dshort(lb) + '.</span>') +
-      '<span>Your trades are saved in this browser only, so download a backup now and then.</span><button type="button" class="echip" data-bk="json" aria-pressed="' + (stale ? 'true' : 'false') + '">⬇ Download backup</button>';
-  }
-  function fmtCap(v){ return Math.round(v).toLocaleString('en-IN'); }
-  function parseMoney(txt){
-    var m = String(txt).toLowerCase().replace(/[₹,\s]/g, '').match(/^([\d.]+)(cr|crore|crores|l|lac|lakh|lakhs)?$/); if(!m) return NaN;
-    var v = parseFloat(m[1]); if(m[2]) v *= (m[2][0] === 'c' ? 1e7 : 1e5); return v;
-  }
-  function exportJSON(){
-    if(!T.length){ alert('Nothing to back up yet.'); return; }
-    download('my-portfolio-backup-' + todayISO() + '.json', JSON.stringify({version:2, exported:todayISO(), capital:K, note:'Current holdings have no sell date; historical trades have one.', trades:T}, null, 1), 'application/json');
-    markBackup();
-  }
-  function exportCSV(){
-    if(!T.length){ alert('Nothing to export yet.'); return; }
-    var byId = {}; C.open.forEach(function(r){ byId[r.id] = r; });
-    var ord = T.slice().sort(function(a, b){ return (a.sd ? 1 : 0) - (b.sd ? 1 : 0) || (a.sd ? (a.sd < b.sd ? 1 : -1) : (a.bd < b.bd ? -1 : 1)); });
-    var head = 'Status,Symbol,Buy date,Buy price,Quantity,Sell date,Sell price,Remark,Invested,Value (current or sale),Gain / loss,Gain / loss %,Days held,Current price';
-    var out = [head].concat(ord.map(function(t){
-      var o = byId[t.id], closed = !!t.sd, inv = t.bp * t.qty, val = closed ? t.sp * t.qty : (o ? o.val : inv), days = Math.round(dayNum(closed ? t.sd : ((P && P.asof) || todayISO())) - dayNum(t.bd));
-      return [closed ? 'Closed' : 'Open', csvq(t.sym), t.bd, t.bp, t.qty, t.sd || '', t.sp == null ? '' : t.sp, csvq(t.note || ''), +inv.toFixed(2), +val.toFixed(2), +(val - inv).toFixed(2), inv ? ((val / inv - 1) * 100).toFixed(2) : '0', days, o && o.hasPrice ? o.last : ''].join(',');
-    }));
-    download('my-portfolio-' + todayISO() + '.csv', out.join('\n'), 'text/csv'); markBackup();
-  }
-  function parseCSV(text){
-    var rows = [], cur = [], f = '', q = false;
-    for(var i = 0; i < text.length; i++){
-      var c = text[i];
-      if(q){ if(c === '"'){ if(text[i + 1] === '"'){ f += '"'; i++; } else q = false; } else f += c; }
-      else if(c === '"') q = true; else if(c === ','){ cur.push(f); f = ''; }
-      else if(c === '\n' || c === '\r'){ if(c === '\r' && text[i + 1] === '\n') i++; cur.push(f); f = ''; if(cur.some(function(x){ return x.trim() !== ''; })) rows.push(cur); cur = []; }
-      else f += c;
-    }
-    cur.push(f); if(cur.some(function(x){ return x.trim() !== ''; })) rows.push(cur);
-    return rows;
-  }
-  function isoFrom(v){
-    v = String(v || '').trim(); if(!v) return '';
-    if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(v)){ var p = v.split('-'); v = p[0] + '-' + ('0' + p[1]).slice(-2) + '-' + ('0' + p[2]).slice(-2); return validISO(v) ? v : ''; }
-    var m = v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
-    if(m){ var r = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); return validISO(r) ? r : ''; }
-    var d = new Date(v + ' UTC'); return isNaN(d) ? '' : d.toISOString().slice(0, 10);
-  }
-  function num(v){ var n = parseFloat(String(v == null ? '' : v).replace(/[₹,\s]/g, '')); return isNaN(n) ? NaN : n; }
-  function cleanTrade(o){
-    var sym = normSym(o.sym), bd = isoFrom(o.bd), bp = num(o.bp), qty = num(o.qty), sd = isoFrom(o.sd), sp = num(o.sp);
-    if(!sym || !bd || !(bp > 0) || !(qty > 0)) return null;
-    var t = {id:newId(), sym:sym, bd:bd, bp:bp, qty:qty, note:String(o.note || '').slice(0, 120)};
-    if(sd || sp > 0){ if(!sd || !(sp > 0) || sd < bd) return null; t.sd = sd; t.sp = sp; }
-    return t;
-  }
-  function importText(text, name){
-    var list = [], bad = 0, capImport = null;
-    try{
-      if(/\.json$/i.test(name) || /^\s*[\[{]/.test(text)){
-        var j = JSON.parse(text), arr = Array.isArray(j) ? j : (j.trades || []); if(j && j.capital > 0) capImport = j.capital;
-        arr.forEach(function(o){ var t = cleanTrade({sym:o.sym || o.symbol, bd:o.bd || o.buy_date, bp:o.bp != null ? o.bp : o.buy_price, qty:o.qty != null ? o.qty : o.quantity, sd:o.sd || o.sell_date, sp:o.sp != null ? o.sp : o.sell_price, note:o.note || o.remark}); if(t) list.push(t); else bad++; });
-      } else {
-        var rows = parseCSV(text); if(rows.length < 2) throw new Error('empty');
-        var h = rows[0].map(function(x){ return x.trim().toLowerCase().replace(/[^a-z]/g, ''); });
-        var ix = function(names){ for(var i = 0; i < names.length; i++){ var k = h.indexOf(names[i]); if(k > -1) return k; } return -1; };
-        var cI = {sym:ix(['symbol','stock','scrip','name']), bd:ix(['buydate','purchasedate','datebought']), bp:ix(['buyprice','purchaseprice','avgprice','price']), qty:ix(['quantity','qty','shares']), sd:ix(['selldate','saledate']), sp:ix(['sellprice','saleprice']), note:ix(['remark','remarks','note','notes'])};
-        if(cI.sym < 0 || cI.bd < 0 || cI.bp < 0 || cI.qty < 0) throw new Error('columns');
-        rows.slice(1).forEach(function(r){ var g = function(k){ return k < 0 ? '' : r[k]; }; var t = cleanTrade({sym:g(cI.sym), bd:g(cI.bd), bp:g(cI.bp), qty:g(cI.qty), sd:g(cI.sd), sp:g(cI.sp), note:g(cI.note)}); if(t) list.push(t); else bad++; });
-      }
-    }catch(e){ alert('Could not read that file. Use a Backup (JSON) from this page, or a CSV with the columns: Symbol, Buy date, Buy price, Quantity, Sell date, Sell price, Remark.'); return; }
-    if(!list.length){ alert('No valid trades were found in that file.' + (bad ? ' (' + bad + ' rows were skipped)' : '')); return; }
-    var replace = !T.length || confirm(list.length + ' trades found' + (bad ? ' (' + bad + ' rows skipped)' : '') + '.\n\nOK = replace your current ' + T.length + ' trades with these.\nCancel = add them to your current trades.');
-    T = replace ? list : T.concat(list); if(replace && capImport) K = capImport; save(); $('my-cap').value = fmtCap(K); render();
-  }
-
-  // ================= prices =================
-  function fillList(){ if(!P) return; $('my-symlist').innerHTML = Object.keys(P.p).sort().map(function(k){ return '<option value="' + k + '">' + esc(P.p[k][0]) + '</option>'; }).join(''); }
-  function loadPrices(){
-    fetch(PRICE_URL + '?t=' + Math.floor(Date.now() / 60000), {cache:'no-cache'}).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){
-      var changed = !P || P.updated !== j.updated; P = j; if(changed){ fillList(); render(); }
-    }).catch(function(){ if(!P) renderStatus(); });
-  }
-
-  // ================= wiring =================
-  function show(){
-    $('panel-mp').classList.remove('mp-bt-mode'); $('panel-mp').classList.add('mp-my-mode');
-    document.querySelectorAll('#mp-switch .echip').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.p === 'my' ? 'true' : 'false'); });
-    if(!started){ started = true; load(); loadPrices(); }
-    $('my-cap').value = fmtCap(K); HIST.calTried = false;
-    render(); setTimeout(renderCharts, 60);
-  }
-  $('my-add').addEventListener('click', function(){ openForm(null, false); });
-  $('my-cancel').addEventListener('click', closeForm);
-  $('my-save').addEventListener('click', saveForm);
-  $('my-form').addEventListener('keydown', function(e){ if(e.key === 'Enter' && e.target.tagName === 'INPUT'){ e.preventDefault(); saveForm(); } else if(e.key === 'Escape') closeForm(); });
-  $('my-sym').addEventListener('input', nameHint); $('my-sym').addEventListener('change', nameHint);
-  $('my-exp-json').addEventListener('click', exportJSON); $('my-exp-csv').addEventListener('click', exportCSV);
-  $('my-import').addEventListener('click', function(){ $('my-file').click(); });
-  $('my-file').addEventListener('change', function(){ var f = this.files[0]; if(!f) return; var rd = new FileReader(); rd.onload = function(){ importText(String(rd.result), f.name); }; rd.readAsText(f); this.value = ''; });
-  $('my-clear').addEventListener('click', function(){ if(!T.length) return; if(confirm('Delete all ' + T.length + ' trades from this browser?\n\nTip: press Cancel and use Backup (JSON) first if you want a copy.')){ T = []; save(); closeForm(); render(); } });
-  $('my-search').addEventListener('input', renderClosed);
-  $('my-cap').addEventListener('change', function(){ var v = parseMoney(this.value); if(!(v >= 1000)){ this.value = fmtCap(K); return; } K = v; save(); this.value = fmtCap(K); render(); });
-  $('my-cap').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); this.blur(); } });
-  $('my-bk-bar').addEventListener('click', function(ev){ if(ev.target.closest('button[data-bk]')) exportJSON(); });
-  document.querySelectorAll('#my-perf-mode .echip').forEach(function(b){ b.addEventListener('click', function(){ document.querySelectorAll('#my-perf-mode .echip').forEach(function(x){ x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); perfMode = b.dataset.m; renderPerfChart(); }); });
-  document.querySelectorAll('#my-perf-range .echip').forEach(function(b){ b.addEventListener('click', function(){ document.querySelectorAll('#my-perf-range .echip').forEach(function(x){ x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); perfRange = +b.dataset.r; renderPerfChart(); }); });
-  ['my-open', 'my-closed'].forEach(function(id){
-    $(id).addEventListener('click', function(ev){
-      var b = ev.target.closest('button[data-a]'); if(b){ act(b.dataset.a, b.dataset.id); return; }
-      var h = ev.target.closest('th.sortable'); if(!h) return;
-      var st = sortS[id === 'my-open' ? 'open' : 'closed'], k = h.dataset.k;
-      st.asc = st.k === k ? !st.asc : (k === 'sym' || k === 'note'); st.k = k;
-      if(id === 'my-open') renderOpen(); else renderClosed();
-    });
-  });
-  setInterval(function(){ if(started && !document.hidden && $('panel-mp').classList.contains('mp-my-mode')){ loadPrices(); if(!HIST.cal){ HIST.calTried = false; ensureHistory(); } } }, 5 * 60 * 1000);
-  document.querySelectorAll('[data-panel="mp"],[data-goto="mp"]').forEach(function(b){ b.addEventListener('click', show); });
-  window.RHMY = {show:show, compute:compute, xirr:xirr, buildPerf:buildPerf, perfMetrics:perfMetrics, positionsInfo:positionsInfo, _state:function(){ return {T:T, P:P, K:K, PERF:PERF, HIST:HIST}; }};
-})();
-
-</script>
 <script>
 (function(){
   var $ = function(i){ return document.getElementById(i); };
@@ -6746,6 +6092,26 @@ html[data-locked="1"]{overflow:hidden;}
 .al-note{font-size:11.5px;color:var(--muted);margin:6px 0;line-height:1.45;}
 .al-badge{font-size:10.5px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted);font-weight:600;}
 
+/* ---- Quant portfolio ---- */
+.qp-alert{border:1px solid var(--saffron);background:rgba(255,153,51,.08);border-radius:12px;padding:10px 14px;margin:10px 0;font-size:13px;line-height:1.5;}
+.qp-alert.ok{border-color:var(--line);background:var(--surface);}
+.qp-alert b{font-weight:700;}
+.qp-chg{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:99px;margin:2px 4px 2px 0;border:1px solid var(--line);}
+.qp-chg.ENTER,.qp-chg.ADD{background:rgba(5,150,105,.12);border-color:rgba(5,150,105,.4);color:#047857;}
+.qp-chg.EXIT,.qp-chg.TRIM{background:rgba(220,38,38,.10);border-color:rgba(220,38,38,.35);color:#b91c1c;}
+.qp-up{color:var(--good);font-weight:600;} .qp-dn{color:var(--bad);font-weight:600;}
+.qp-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin:2px 0 6px;}
+.qp-leg i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle;border-radius:2px;}
+.qp-how h6{margin:10px 0 4px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);}
+.qp-how ul{margin:4px 0 4px 18px;padding:0;font-size:12.5px;line-height:1.55;}
+.qp-bar{height:8px;border-radius:4px;background:#6366f1;display:inline-block;vertical-align:middle;}
+.qp-tr td:first-child{white-space:nowrap;}
+#qp-board tr.qp-sel td{background:rgba(99,102,241,.10);}
+#qp-board td a{cursor:pointer;font-weight:600;color:var(--ink);text-decoration:underline dotted;}
+.qp-ml{font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;background:#7c3aed;color:#fff;margin-left:4px;}
+.qp-only{font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;background:var(--line);color:var(--ink-soft);margin-left:4px;}
+.qp-dot{display:inline-block;min-width:16px;padding:0 5px;margin-left:6px;border-radius:99px;background:#dc2626;color:#fff;font-size:10.5px;font-weight:800;line-height:16px;text-align:center;}
+
 nav.tabs{flex-wrap:wrap;overflow-x:visible;row-gap:8px;}
 nav.tabs button{flex:0 0 auto;}
 </style>
@@ -7360,6 +6726,287 @@ nav.tabs button{flex:0 0 auto;}
     P.addEventListener('change', function(e){ if(e.target.id === 'rc-idx' && S.D){ S.k = e.target.value; render(); } });
   }
   document.querySelectorAll('[data-panel="ratio"]').forEach(function(b){ b.addEventListener('click', function(){ if(!S.started){ S.started = true; init(); } }); });
+})();
+
+</script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function ok(v){ return v != null && isFinite(v); }
+  function f1(v){ return ok(v) ? Number(v).toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1}) : '–'; }
+  function f2(v){ return ok(v) ? Number(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}) : '–'; }
+  function sg(v, u){ return ok(v) ? (v > 0 ? '+' : '') + f1(v) + (u || '') : '–'; }
+  function pc(v){ return ok(v) ? f1(v) + '%' : '–'; }
+  var UNI = [{k:'stocks', l:'Indian Stocks · 20'}, {k:'india_etf', l:'Indian ETFs · 15'}, {k:'global_etf', l:'Global ETFs · 15'}];
+  var LEVELS = ['Easy', 'Intermediate', 'Advanced', 'Machine Learning'];
+  var PAL = ['#2563eb', '#d97706', '#059669', '#7c3aed', '#db2777'];
+  var S = {uid:'stocks', id:null, D:{}, A:{}, ovl:[], rng:'all', log:false, txN:200, q:'', act:'ALL', sk:'cagr', sd:-1, started:false};
+  var RNG = {all:null, '10Y':520, '5Y':260, '3Y':156, '1Y':52};
+
+  function cur(){ var D = S.D[S.uid]; return D ? D.models.filter(function(m){ return m.id === S.id; })[0] : null; }
+  function money(v, D){ if(!ok(v)) return '–'; var s = D.currency === 'INR' ? '₹' : '$'; return (v < 0 ? '-' : '') + s + Math.abs(Math.round(v)).toLocaleString(D.currency === 'INR' ? 'en-IN' : 'en-US'); }
+  function tag(m){ var t = ''; if(m.ml) t += '<span class="qp-ml">ML</span>'; if(m.uni.length === 1) t += '<span class="qp-only">' + (m.uni[0] === 'stocks' ? 'stocks only' : '') + '</span>'; else if(m.uni.indexOf('stocks') < 0) t += '<span class="qp-only">ETF only</span>'; return t; }
+
+  // ---------- generic line chart ----------
+  function lineChart(el, dates, series, o){
+    o = o || {};
+    var W = 900, H = o.H || 300, L = 54, R = 14, T = 10, B = 26;
+    var n = dates.length, lo = Infinity, hi = -Infinity;
+    series.forEach(function(s){ s.v.forEach(function(x){ if(ok(x)){ var y = o.log ? Math.log(x) : x; if(y < lo) lo = y; if(y > hi) hi = y; } }); });
+    if(!isFinite(lo)){ el.innerHTML = '<div class="gl-msg">Not enough data for this period.</div>'; return; }
+    if(o.zero != null){ hi = Math.max(hi, o.zero); lo = Math.min(lo, o.zero); }
+    var pad = (hi - lo) * 0.06 || 1; if(o.zero == null || hi > o.zero) hi += pad; lo -= (o.zero == null && !o.log && lo > 0) ? Math.min(pad, lo * 0.1) : pad; if(o.zero != null && !o.log){ hi = Math.min(hi, o.zero + 0.0001); if(hi < o.zero) hi = o.zero; }
+    var X = function(i){ return L + (n < 2 ? 0 : i * (W - L - R) / (n - 1)); };
+    var Y = function(x){ var y = o.log ? Math.log(x) : x; return T + (hi - y) * (H - T - B) / (hi - lo); };
+    var s = '<svg class="al-svg" viewBox="0 0 ' + W + ' ' + H + '" style="max-width:100%;">';
+    var ticks = 5;
+    for(var k = 0; k <= ticks; k++){
+      var yv = lo + (hi - lo) * k / ticks, val = o.log ? Math.exp(yv) : yv, py = T + (hi - yv) * (H - T - B) / (hi - lo);
+      s += '<line class="ax" x1="' + L + '" x2="' + (W - R) + '" y1="' + py + '" y2="' + py + '" stroke-dasharray="2 3"/><text class="m" x="' + (L - 6) + '" y="' + (py + 4) + '" text-anchor="end">' + (o.pct ? f1(val) + '%' : (Math.abs(val) >= 1000 ? Math.round(val) : f1(val))) + '</text>';
+    }
+    var lastY = '';
+    for(var i = 0; i < n; i++){
+      var yr = dates[i].slice(0, 4);
+      if(yr !== lastY){ lastY = yr; if(i === 0 || i > 4){ s += '<text class="m" x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + yr + '</text>'; } }
+    }
+    series.forEach(function(sr){
+      var d = '', started = false, first = -1, last = -1;
+      sr.v.forEach(function(x, i){ if(ok(x)){ d += (started ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(x).toFixed(1); started = true; if(first < 0) first = i; last = i; } });
+      if(sr.fill && started){ var base = o.zero != null ? Y(o.zero) : H - B; s += '<path d="' + d + 'L' + X(last).toFixed(1) + ' ' + base + 'L' + X(first).toFixed(1) + ' ' + base + 'Z" fill="' + sr.color + '" opacity=".18"/>'; }
+      s += '<path d="' + d + '" fill="none" stroke="' + sr.color + '" stroke-width="' + (sr.w || 1.8) + '"' + (sr.dash ? ' stroke-dasharray="5 4"' : '') + '/>';
+    });
+    s += '<line class="qv" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--muted)" style="display:none"/><rect class="qh" x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="transparent"/></svg><div class="al-tip" style="position:absolute;display:none;"></div>';
+    el.innerHTML = s;
+    var svg = el.querySelector('svg'), tip = el.querySelector('.al-tip'), vl = el.querySelector('.qv'), hit = el.querySelector('.qh');
+    hit.addEventListener('mousemove', function(e){
+      var r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * W / r.width;
+      var i = Math.max(0, Math.min(n - 1, Math.round((sx - L) / (W - L - R) * (n - 1))));
+      vl.setAttribute('x1', X(i)); vl.setAttribute('x2', X(i)); vl.style.display = '';
+      var h = '<b>' + dates[i] + '</b>';
+      series.forEach(function(sr){ var x = sr.v[i]; if(ok(x)) h += '<br><span style="color:' + sr.color + '">●</span> ' + esc(sr.name) + ': <b>' + (o.pct ? f1(x) + '%' : f1(x)) + '</b>' + (o.pct ? '' : ' (' + sg(x - 100, '%') + ')'); });
+      tip.innerHTML = h; tip.style.display = 'block';
+      var er = el.getBoundingClientRect(), lx = e.clientX - er.left + 14; if(lx > er.width - 230) lx = e.clientX - er.left - 230; tip.style.left = lx + 'px'; tip.style.top = (e.clientY - er.top + 10) + 'px';
+    });
+    hit.addEventListener('mouseleave', function(){ vl.style.display = 'none'; tip.style.display = 'none'; });
+  }
+
+  // ---------- helpers ----------
+  function full(m, D){ var a = new Array(D.dates.length); for(var j = 0; j < a.length; j++) a[j] = (j >= m.i0 && j - m.i0 < m.eq.length) ? m.eq[j - m.i0] : null; return a; }
+  function fulldd(m, D){ var a = new Array(D.dates.length); for(var j = 0; j < a.length; j++) a[j] = (j >= m.i0 && j - m.i0 < m.dd.length) ? m.dd[j - m.i0] : null; return a; }
+  function ddOf(v){ var mx = -Infinity; return v.map(function(x){ if(!ok(x)) return null; if(x > mx) mx = x; return (x / mx - 1) * 100; }); }
+  function benchStats(D){
+    var b = D.bench, n = b.length, yrs = (new Date(D.dates[n - 1]) - new Date(D.dates[0])) / 31557600000, mx = -1, dd = 0, r = [];
+    for(var i = 0; i < n; i++){ if(b[i] > mx) mx = b[i]; dd = Math.min(dd, b[i] / mx - 1); if(i) r.push(b[i] / b[i - 1] - 1); }
+    var mean = r.reduce(function(a, c){ return a + c; }, 0) / r.length, sd = Math.sqrt(r.reduce(function(a, c){ return a + (c - mean) * (c - mean); }, 0) / r.length);
+    return {cagr: (Math.pow(b[n - 1] / b[0], 1 / yrs) - 1) * 100, dd: dd * 100, vol: sd * Math.sqrt(52) * 100, from: D.dates[0]};
+  }
+
+  // ---------- render ----------
+  function render(){
+    var D = S.D[S.uid];
+    $('qp-uni').innerHTML = UNI.map(function(u){ var al = S.A[u.k]; var nn = al ? al.recent.length : 0; return '<button type="button" class="echip" data-u="' + u.k + '" aria-pressed="' + (S.uid === u.k ? 'true' : 'false') + '">' + u.l + (nn ? '<span class="qp-dot">' + nn + '</span>' : '') + '</button>'; }).join('');
+    if(!D){ $('qp-msg').hidden = false; $('qp-msg').textContent = D === null ? 'No data yet for this universe - run the "Update quant portfolio" workflow in GitHub → Actions (see the instructions).' : 'Loading…'; $('qp-body').hidden = true; $('qp-asof').textContent = ''; return; }
+    $('qp-msg').hidden = true; $('qp-body').hidden = false;
+    $('qp-asof').textContent = ' · prices to ' + D.asof + ' · updated ' + D.updated;
+    if(!cur()) S.id = D.models[0].id;
+    var m = cur();
+    var sel = '';
+    LEVELS.forEach(function(lv){
+      var ms = D.models.filter(function(x){ return x.level === lv; });
+      if(ms.length) sel += '<optgroup label="' + lv + '">' + ms.map(function(x){ return '<option value="' + x.id + '"' + (x.id === S.id ? ' selected' : '') + '>' + esc(x.name) + (x.uni.length < 3 ? (x.uni.indexOf('stocks') < 0 ? '  [ETF only]' : '  [stocks only]') : '') + '</option>'; }).join('') + '</optgroup>';
+    });
+    $('qp-model').innerHTML = sel;
+    $('qp-lvl').textContent = m.level + ' · ' + m.stats.years + ' yrs tested · since ' + m.start;
+    S.ovl = S.ovl.filter(function(i){ return i !== S.id && D.models.some(function(x){ return x.id === i; }); }).slice(0, 3);
+    howBox(D, m); alertBox(D, m); kpi(D, m); charts(D, m); mlBox(m); board(D); holdings(D, m); statsTab(D, m); logTab(D, m); txTab(D, m);
+  }
+
+  function howBox(D, m){
+    var al = D.assumptions.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('');
+    $('qp-how').innerHTML = '<div class="qp-how"><b>' + esc(m.name) + '</b> - ' + esc(m.desc) + '<h6>Rules</h6><ul>' + m.rules.map(function(r){ return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' +
+      '<h6>Suitable for</h6><ul><li>' + m.uni.map(function(u){ return UNI.filter(function(x){ return x.k === u; })[0].l.split(' ·')[0]; }).join(', ') + (m.uni.length < 3 ? ' (models that do not make sense for the other universes are hidden there)' : '') + '</li></ul>' +
+      '<h6>Assumptions used for every model</h6><ul>' + al + '</ul>' +
+      '<h6>Please read</h6><ul><li>Back-tests are simulations on past prices - not a promise or advice.</li><li>Only price-based factors can be back-tested honestly. Value and Quality factors from the guide need "what was known on that date" fundamentals, which are not available, so they are not part of these results.</li><li>Models with a gap in start date (machine-learning models need 3 years of training first) cannot be compared by CAGR alone; the chart re-bases everything to the common start.</li></ul></div>';
+  }
+
+  function alertBox(D, m){
+    var al = S.A[S.uid], dl = Math.round((new Date(D.next_rebal) - new Date(D.asof)) / 86400000);
+    var ev = (D.log || []).filter(function(e){ return e.model === m.id; }).slice(0, 1)[0];
+    var h = '<div class="qp-alert' + (m.changes.length ? '' : ' ok') + '">';
+    h += '<b>Last rebalance:</b> ' + (m.last_rebal || '–') + ' &nbsp;·&nbsp; <b>Next rebalance:</b> ' + D.next_rebal + (dl >= 0 ? ' (in ' + dl + ' day' + (dl === 1 ? '' : 's') + ')' : '') + '<br>';
+    if(m.changes.length){
+      var c = {ENTER:0, EXIT:0, ADD:0, TRIM:0}; m.changes.forEach(function(x){ c[x[2]]++; });
+      h += '<b>⚠ If the model were rebalanced today it would change:</b> ' + c.ENTER + ' buy · ' + c.EXIT + ' sell · ' + (c.ADD + c.TRIM) + ' adjust.<br>' +
+        m.changes.slice(0, 16).map(function(x){ return '<span class="qp-chg ' + x[2] + '" title="' + esc(x[1]) + '">' + x[2] + ' ' + esc(x[0]) + ' ' + f1(x[3]) + '→' + f1(x[4]) + '%</span>'; }).join('') + (m.changes.length > 16 ? ' … +' + (m.changes.length - 16) + ' more' : '') +
+        '<div class="al-note">Early view only. The official portfolio changes at the month-end rebalance; if stocks move back this list can shrink before then.</div>';
+    } else h += '✔ No change pending - the model would hold the same portfolio today.';
+    if(ev) h += '<div class="al-note" style="margin-top:6px;"><b>Last logged change (' + ev.rebal + '):</b> entered ' + (ev.enter.join(', ') || '–') + ' · exited ' + (ev.exit.join(', ') || '–') + '</div>';
+    $('qp-alert').innerHTML = h + '</div>';
+  }
+
+  function kpi(D, m){
+    var s = m.stats;
+    var T = function(k, v, d, cls){ return '<div class="mtile"><div class="k">' + k + '</div><div class="v" style="font-size:20px;">' + v + '</div><div class="d ' + (cls || '') + '">' + (d || '') + '</div></div>'; };
+    $('qp-kpi').innerHTML =
+      T('CAGR', pc(s.cagr), 'benchmark ' + pc(s.bcagr), s.excess > 0 ? 'up' : 'down') + T('Excess vs benchmark', sg(s.excess, '%'), 'per year', s.excess > 0 ? 'up' : 'down') +
+      T('Max drawdown', pc(s.maxdd), 'benchmark ' + pc(s.maxdd_b), 'down') + T('Sharpe', f2(s.sharpe), 'Sortino ' + f2(s.sortino)) +
+      T('Win ratio', ok(s.win) ? pc(s.win) : '–', s.round_trips + ' closed positions') + T('Trades', s.entries + ' in / ' + s.exits + ' out', s.adjust + ' rebalance adjustments') +
+      T('Turnover', ok(s.turnover) ? s.turnover + '% / yr' : '–', 'cost drag ' + f2(s.cost_drag) + '% / yr') + T('Volatility', pc(s.vol), 'Calmar ' + f2(s.calmar));
+  }
+
+  function charts(D, m){
+    var ids = [m.id].concat(S.ovl), ms = ids.map(function(i){ return D.models.filter(function(x){ return x.id === i; })[0]; }).filter(Boolean);
+    var n = D.dates.length, st = Math.max.apply(null, ms.map(function(x){ return x.i0; }));
+    var K = RNG[S.rng]; if(K) st = Math.max(st, n - K);
+    var dates = D.dates.slice(st);
+    var series = ms.map(function(x, i){ var v = full(x, D).slice(st), b = v[0]; return {name: x.name, color: PAL[i], v: v.map(function(y){ return ok(y) && ok(b) ? y / b * 100 : null; }), w: i === 0 ? 2.3 : 1.6}; });
+    var bb = D.bench.slice(st); series.push({name: 'Benchmark (' + D.bench_name + ')', color: '#6b7280', dash: true, v: bb.map(function(y){ return y / bb[0] * 100; }), w: 1.5});
+    $('qp-csub').textContent = dates[0] + ' → ' + dates[dates.length - 1] + (ms.length > 1 ? ' · common start' : '');
+    $('qp-rng').innerHTML = Object.keys(RNG).map(function(k){ return '<button type="button" class="echip" data-r="' + k + '" aria-pressed="' + (S.rng === k ? 'true' : 'false') + '">' + (k === 'all' ? 'All' : k) + '</button>'; }).join(' ');
+    $('qp-log').setAttribute('aria-pressed', S.log ? 'true' : 'false');
+    lineChart($('qp-eq'), dates, series, {log: S.log, H: 330});
+    var leg = '<div class="qp-leg">' + series.map(function(s){ return '<span><i style="background:' + s.color + (s.dash ? ';opacity:.6' : '') + '"></i>' + esc(s.name) + '</span>'; }).join('') + '</div>';
+    $('qp-eq').insertAdjacentHTML('afterbegin', leg);
+    var dd = fulldd(m, D).slice(st), bd = ddOf(bb);
+    var dd2 = dd; var b0 = dd.find(ok);
+    lineChart($('qp-dd'), dates, [{name: m.name, color: '#dc2626', v: dd2, fill: true, w: 1.4}, {name: 'Benchmark', color: '#6b7280', dash: true, v: bd, w: 1.2}], {pct: true, zero: 0, H: 260});
+    yearly(D, m);
+  }
+
+  function yearly(D, m){
+    var ys = Object.keys(m.yearly), W = 900, H = 260, L = 40, T = 14, B = 26, R = 8, mx = 0, mn = 0;
+    ys.forEach(function(y){ m.yearly[y].forEach(function(v){ if(ok(v)){ mx = Math.max(mx, v); mn = Math.min(mn, v); } }); });
+    var rngv = (mx - mn) || 1, Y = function(v){ return T + (mx - v) * (H - T - B) / rngv; }, bw = (W - L - R) / ys.length, s = '<svg class="al-svg" viewBox="0 0 ' + W + ' ' + H + '" style="max-width:100%;">';
+    for(var k = 0; k <= 4; k++){ var v = mn + rngv * k / 4; s += '<line class="ax" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke-dasharray="2 3"/><text class="m" x="' + (L - 5) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + Math.round(v) + '%</text>'; }
+    ys.forEach(function(y, i){
+      var a = m.yearly[y], x0 = L + i * bw + bw * 0.14, w = bw * 0.36;
+      [[a[0], '#2563eb'], [a[1], '#9ca3af']].forEach(function(p, j){ if(!ok(p[0])) return; var yy = Y(Math.max(p[0], 0)), hh = Math.abs(Y(p[0]) - Y(0)); s += '<rect x="' + (x0 + j * w) + '" y="' + yy + '" width="' + (w - 2) + '" height="' + Math.max(1, hh) + '" fill="' + p[1] + '"><title>' + y + (j ? ' benchmark ' : ' model ') + f1(p[0]) + '%</title></rect>'; });
+      s += '<text class="m" x="' + (L + i * bw + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + y + '</text>';
+    });
+    s += '</svg><div class="qp-leg"><span><i style="background:#2563eb"></i>Model</span><span><i style="background:#9ca3af"></i>Benchmark</span></div>';
+    $('qp-yr').innerHTML = s;
+  }
+
+  function mlBox(m){
+    var b = $('qp-mlbox');
+    if(!m.mlinfo){ b.hidden = true; return; }
+    var i = m.mlinfo, mxv = Math.max.apply(null, Object.keys(i.imp || {}).map(function(k){ return i.imp[k]; }).concat([1]));
+    var names = {m1:'1-month return', m3:'3-month return', m6_1:'6-1 month momentum', m12_1:'12-1 month momentum', vol3:'3-month volatility', vol12:'12-month volatility', beta:'Beta vs benchmark', dd:'Distance from 52-week high', d200:'Distance from 200-day average', rv:'Return / volatility', vchg:'Volume trend'};
+    b.hidden = false;
+    b.innerHTML = '<h5>Machine-learning diagnostics <span class="al-sub">' + esc(i.engine) + ' · walk-forward (never trained on data from the future)</span></h5>' +
+      '<div class="bwl-stats"><div class="mtile"><div class="k">Information coefficient</div><div class="v" style="font-size:20px;">' + (ok(i.ic) ? i.ic : '–') + '</div><div class="d">rank-correlation of prediction vs next month (above 0.03 is useful)</div></div>' +
+      '<div class="mtile"><div class="k">IC stability (IR)</div><div class="v" style="font-size:20px;">' + (ok(i.icir) ? i.icir : '–') + '</div><div class="d">mean IC / its std-dev</div></div>' +
+      '<div class="mtile"><div class="k">Months IC &gt; 0</div><div class="v" style="font-size:20px;">' + (ok(i.hit) ? i.hit + '%' : '–') + '</div><div class="d">' + i.months + ' months scored</div></div></div>' +
+      (i.imp && Object.keys(i.imp).length ? '<div class="al-note" style="margin-top:8px;"><b>What the model looks at</b> (how often each feature is used)</div><table class="mp-table al-table">' + Object.keys(i.imp).sort(function(a, c){ return i.imp[c] - i.imp[a]; }).map(function(k){ return '<tr><td>' + esc(names[k] || k) + '</td><td><span class="qp-bar" style="width:' + Math.round(i.imp[k] / mxv * 220) + 'px"></span></td></tr>'; }).join('') + '</table>' : '');
+  }
+
+  function board(D){
+    var rows = D.models.map(function(x){ return x; }), key = S.sk, dir = S.sd;
+    var val = function(x){ var s = x.stats; if(key === 'name') return x.name; if(key === 'level') return LEVELS.indexOf(x.level); if(key === 'start') return x.start; if(key === 'maxdd') return s.maxdd; return s[key]; };
+    rows.sort(function(a, b){ var p = val(a), q = val(b); if(p == null) return 1; if(q == null) return -1; return (p < q ? -1 : p > q ? 1 : 0) * dir; });
+    var bs = benchStats(D);
+    var cols = [['name', 'Model'], ['level', 'Level'], ['start', 'Start'], ['cagr', 'CAGR %'], ['excess', 'vs bench'], ['maxdd', 'Max DD %'], ['sharpe', 'Sharpe'], ['win', 'Win %'], ['trades', 'Trades'], ['turnover', 'Turnover %/yr'], ['vol', 'Vol %'], ['calmar', 'Calmar']];
+    var h = '<tr><th></th>' + cols.map(function(c){ return '<th class="sortable" data-sk="' + c[0] + '">' + c[1] + (S.sk === c[0] ? (S.sd > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr>';
+    h += '<tr style="color:var(--muted)"><td></td><td>Benchmark · ' + esc(D.bench_name) + '</td><td></td><td>since ' + bs.from + '</td><td>' + f1(bs.cagr) + '</td><td></td><td>' + f1(bs.dd) + '</td><td></td><td></td><td></td><td></td><td>' + f1(bs.vol) + '</td><td></td></tr>';
+    rows.forEach(function(x){
+      var s = x.stats, chk = x.id === S.id ? '' : '<input type="checkbox" data-ov="' + x.id + '"' + (S.ovl.indexOf(x.id) >= 0 ? ' checked' : '') + '>';
+      h += '<tr class="' + (x.id === S.id ? 'qp-sel' : '') + '"><td>' + chk + '</td><td><a data-pick="' + x.id + '">' + esc(x.name) + '</a>' + tag(x) + '</td><td>' + x.level + '</td><td>' + x.start + '</td><td class="' + (s.cagr > s.bcagr ? 'qp-up' : '') + '">' + f1(s.cagr) + '</td><td class="' + (s.excess > 0 ? 'qp-up' : 'qp-dn') + '">' + sg(s.excess) + '</td><td>' + f1(s.maxdd) + '</td><td>' + f2(s.sharpe) + '</td><td>' + (ok(s.win) ? f1(s.win) : '–') + '</td><td>' + s.trades + '</td><td>' + (ok(s.turnover) ? s.turnover : '–') + '</td><td>' + f1(s.vol) + '</td><td>' + f2(s.calmar) + '</td></tr>';
+    });
+    $('qp-board').innerHTML = h;
+    $('qp-boardnote').textContent = 'Models start on different dates (machine-learning models need 3 years of history to train first). "Trades" = positions bought + positions sold; monthly top-ups and trims are counted separately in the statistics.';
+  }
+
+  function holdings(D, m){
+    $('qp-htitle').innerHTML = 'Portfolio held now <span class="al-sub">chosen at the ' + (m.last_rebal || '') + ' rebalance · weights at ' + D.asof + '</span>';
+    var h = '<tr><th>Symbol</th><th>Name</th><th>' + (S.uid === 'stocks' ? 'Sector' : 'Category') + '</th><th>Weight %</th><th>Price</th><th>Held since</th><th>Return since</th></tr>';
+    m.holdings.forEach(function(x){ h += '<tr><td><b>' + esc(x.s) + '</b></td><td>' + esc(x.n) + '</td><td>' + esc(x.g || '–') + '</td><td>' + f2(x.w) + '</td><td>' + f2(x.px) + '</td><td>' + (x.since || '–') + '</td><td class="' + (x.ret > 0 ? 'qp-up' : 'qp-dn') + '">' + sg(x.ret, '%') + '</td></tr>'; });
+    if(m.cash > 0.05) h += '<tr><td><b>CASH</b></td><td>Cash / money market</td><td></td><td>' + f2(m.cash) + '</td><td></td><td></td><td></td></tr>';
+    if(!m.holdings.length) h += '<tr><td colspan="7">All in cash right now (the model\'s filter says stay out).</td></tr>';
+    $('qp-hold').innerHTML = h;
+  }
+
+  function statsTab(D, m){
+    var s = m.stats, R = function(k, v){ return '<tr><td>' + k + '</td><td>' + v + '</td></tr>'; };
+    $('qp-stats').innerHTML =
+      '<tr><th colspan="2">Returns &amp; risk</th></tr>' + R('Period', s.start + ' → ' + s.end + ' (' + s.years + ' yrs)') + R('Total return', pc(s.total)) + R('CAGR', pc(s.cagr) + ' (benchmark ' + pc(s.bcagr) + ')') + R('Volatility', pc(s.vol)) + R('Sharpe / Sortino', f2(s.sharpe) + ' / ' + f2(s.sortino)) +
+      R('Max drawdown', pc(s.maxdd) + ' · ' + s.dd_peak + ' → ' + s.dd_trough + (s.dd_recov ? ' · recovered ' + s.dd_recov : ' · not recovered yet')) + R('Current drawdown', pc(s.curdd)) + R('Calmar', f2(s.calmar)) +
+      R('Beta / alpha vs benchmark', f2(s.beta) + ' / ' + sg(s.alpha, '%')) + R('Up / down capture', (ok(s.upcap) ? s.upcap + '%' : '–') + ' / ' + (ok(s.dncap) ? s.dncap + '%' : '–')) + R('Tracking error / info ratio', pc(s.te) + ' / ' + f2(s.ir)) +
+      R('Positive months', ok(s.pos_months) ? s.pos_months + '%' : '–') + R('Months beating benchmark', ok(s.beat_m) ? s.beat_m + '%' : '–') + R('Best / worst month', sg(s.best_m, '%') + ' / ' + sg(s.worst_m, '%')) +
+      '<tr><th colspan="2">Trading</th></tr>' + R('Positions bought / sold', s.entries + ' / ' + s.exits) + R('Closed positions (round trips)', s.round_trips) + R('Win ratio', ok(s.win) ? pc(s.win) : '–') + R('Average win / average loss', sg(s.avg_win, '%') + ' / ' + sg(s.avg_loss, '%')) +
+      R('Profit factor', f2(s.pf)) + R('Best / worst trade', sg(s.best, '%') + ' / ' + sg(s.worst, '%')) + R('Average holding period', ok(s.hold_m) ? f1(s.hold_m) + ' months' : '–') + R('Open positions in profit', ok(s.open_win) ? s.open_win + '% of ' + s.open_n : '–') +
+      R('Rebalance adjustments (adds / trims)', s.adjust) + R('One-way turnover', ok(s.turnover) ? s.turnover + '% a year' : '–') + R('Trading-cost drag', f2(s.cost_drag) + '% a year');
+  }
+
+  function logTab(D, m){
+    var ev = (D.log || []).filter(function(e){ return e.model === m.id; });
+    var h = '<tr><th>Rebalance</th><th>Entered</th><th>Exited</th><th>Weight changed ≥1%</th></tr>';
+    if(!ev.length) h += '<tr><td colspan="4" class="al-note">Nothing logged yet. From now on every time this model\'s portfolio changes at a month-end the change is recorded here. The back-tested history of past changes is in the transactions table below.</td></tr>';
+    ev.forEach(function(e){ h += '<tr><td>' + e.rebal + '</td><td>' + esc(e.enter.join(', ') || '–') + '</td><td>' + esc(e.exit.join(', ') || '–') + '</td><td>' + esc(e.adj.join(', ') || '–') + '</td></tr>'; });
+    $('qp-log-t').innerHTML = h;
+  }
+
+  function txRows(m){
+    var q = S.q.trim().toLowerCase();
+    return m.tx.filter(function(t){ return (S.act === 'ALL' || t[2] === S.act) && (!q || t[1].toLowerCase().indexOf(q) >= 0); }).slice().reverse();
+  }
+  function txTab(D, m){
+    $('qp-act').innerHTML = ['ALL', 'ENTER', 'EXIT', 'ADD', 'TRIM'].map(function(a){ return '<button type="button" class="echip" data-a="' + a + '" aria-pressed="' + (S.act === a ? 'true' : 'false') + '">' + a + '</button>'; }).join(' ');
+    var rows = txRows(m), show = rows.slice(0, S.txN);
+    $('qp-txn').textContent = rows.length + ' rows · latest first · amounts for a ' + money(D.capital, D) + ' starting portfolio';
+    var h = '<tr><th>Date</th><th>Symbol</th><th>Action</th><th>Price</th><th>Weight % (before → after)</th><th>Amount</th><th>Qty</th><th>Cost</th><th>Result on exit</th><th>Held (months)</th></tr>';
+    show.forEach(function(t){ h += '<tr class="qp-tr"><td>' + t[0] + '</td><td><b>' + esc(t[1]) + '</b></td><td><span class="qp-chg ' + t[2] + '">' + t[2] + '</span></td><td>' + f2(t[3]) + '</td><td>' + f1(t[4]) + ' → ' + f1(t[5]) + '</td><td class="' + (t[6] > 0 ? 'qp-up' : 'qp-dn') + '">' + money(t[6], D) + '</td><td>' + t[7] + '</td><td>' + f1(t[8]) + '</td><td class="' + (t[9] > 0 ? 'qp-up' : t[9] < 0 ? 'qp-dn' : '') + '">' + (ok(t[9]) ? sg(t[9], '%') : '') + '</td><td>' + (ok(t[10]) ? f1(t[10]) : '') + '</td></tr>'; });
+    $('qp-tx').innerHTML = h;
+    $('qp-more').style.display = rows.length > S.txN ? '' : 'none';
+  }
+
+  function csv(){
+    var D = S.D[S.uid], m = cur(); if(!m) return;
+    var rows = [['Date', 'Symbol', 'Action', 'Price', 'Weight before %', 'Weight after %', 'Amount', 'Qty', 'Cost', 'Result on exit %', 'Held months']].concat(txRows(m));
+    var t = rows.map(function(r){ return r.map(function(c){ return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], {type: 'text/csv'})); a.download = 'quant_' + S.uid + '_' + m.id + '_transactions.csv'; a.click();
+  }
+
+  // ---------- data ----------
+  function loadJSON(u){ return fetch(u + '?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).catch(function(){ return null; }); }
+  function load(uid){
+    if(S.D[uid] !== undefined){ render(); return; }
+    render();
+    loadJSON('data/quant_' + uid + '.json').then(function(j){ S.D[uid] = j; if(j && !S.id) S.id = null; render(); });
+  }
+  function badge(){
+    var tot = 0;
+    UNI.forEach(function(u){ var a = S.A[u.k]; if(a) tot += a.recent.length; });
+    document.querySelectorAll('nav.tabs button[data-panel="quant"]').forEach(function(b){ b.innerHTML = 'Quant Portfolio' + (tot ? '<span class="qp-dot" title="portfolio changes in the last 12 days">' + tot + '</span>' : ''); });
+  }
+  function alerts(){
+    Promise.all(UNI.map(function(u){ return loadJSON('data/quant_alerts_' + u.k + '.json').then(function(j){ if(j) S.A[u.k] = j; }); })).then(function(){ badge(); if(S.started) render(); });
+  }
+
+  function init(){
+    var P = $('panel-quant');
+    P.addEventListener('click', function(e){
+      var t = e.target, b;
+      if((b = t.closest('[data-u]'))){ S.uid = b.dataset.u; S.id = null; S.ovl = []; S.txN = 200; load(S.uid); return; }
+      if((b = t.closest('[data-r]'))){ S.rng = b.dataset.r; render(); return; }
+      if((b = t.closest('[data-sk]'))){ var k = b.dataset.sk; if(S.sk === k) S.sd = -S.sd; else { S.sk = k; S.sd = k === 'name' || k === 'start' || k === 'level' ? 1 : -1; } render(); return; }
+      if((b = t.closest('[data-pick]'))){ S.id = b.dataset.pick; S.txN = 200; render(); return; }
+      if((b = t.closest('[data-a]'))){ S.act = b.dataset.a; S.txN = 200; render(); return; }
+      if(t.id === 'qp-log'){ S.log = !S.log; render(); return; }
+      if(t.id === 'qp-howbtn'){ var h = $('qp-how'); h.hidden = !h.hidden; t.setAttribute('aria-pressed', h.hidden ? 'false' : 'true'); return; }
+      if(t.id === 'qp-more'){ S.txN += 400; render(); return; }
+      if(t.id === 'qp-csv'){ csv(); return; }
+    });
+    P.addEventListener('change', function(e){
+      var t = e.target;
+      if(t.id === 'qp-model'){ S.id = t.value; S.txN = 200; render(); return; }
+      if(t.dataset && t.dataset.ov){ var i = S.ovl.indexOf(t.dataset.ov); if(i >= 0) S.ovl.splice(i, 1); else { if(S.ovl.length >= 4){ t.checked = false; return; } S.ovl.push(t.dataset.ov); } render(); }
+    });
+    P.addEventListener('input', function(e){ if(e.target.id === 'qp-q'){ S.q = e.target.value; txTab(S.D[S.uid], cur()); } });
+    load(S.uid);
+  }
+  document.querySelectorAll('[data-panel="quant"]').forEach(function(b){ b.addEventListener('click', function(){ if(!S.started){ S.started = true; init(); } }); });
+  alerts();
 })();
 
 </script>
