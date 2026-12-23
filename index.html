@@ -249,9 +249,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   <button role="tab" aria-selected="false" data-panel="growth">Fundamental Scanner</button>
   <button role="tab" aria-selected="false" data-panel="fund" hidden style="display:none">Quality</button>
   <button role="tab" aria-selected="false" data-panel="ratio" hidden style="display:none">Ratio</button>
-  <button role="tab" aria-selected="false" data-panel="bwl">BUY Watchlist</button>
   <button role="tab" aria-selected="false" data-panel="alloc">Index Allocation Analysis</button>
-  <button role="tab" aria-selected="false" data-panel="ps">Portfolio Scanner</button>
   <button role="tab" aria-selected="false" data-panel="rhgo">RH Global Opportunities</button>
 </nav>
 
@@ -913,6 +911,8 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="rrg">RRG</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="ms">MRSI</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="quant">Quant Scan</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="bwl">Watchlist Scan</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="ps">Portfolio Scan</button>
   </div>
   <div class="rs-subpanel active" id="rs-sub-mom">
   <div class="card">
@@ -1151,6 +1151,93 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   </div>
 </div>
   </div>
+  <div class="rs-subpanel" id="rs-sub-bwl">
+<div id="panel-bwl">
+  <div class="card" id="bwl-card">
+    <h4>BUY watchlist<span class="asof" id="bwl-asof"></span></h4>
+    <div class="my-actions" style="margin-top:0;">
+      <span class="mp-seg" id="bwl-uni"><button type="button" class="echip" data-u="stocks" aria-pressed="true">Indian stocks</button><button type="button" class="echip" data-u="india_etf" aria-pressed="false">Indian ETFs</button><button type="button" class="echip" data-u="global_etf" aria-pressed="false">Global ETFs</button></span>
+      <span style="flex:1;"></span>
+      <button type="button" class="echip" id="bwl-csv">⬇ Excel (CSV)</button>
+    </div>
+    <div class="gl-msg" id="bwl-msg">Loading…</div>
+    <div id="bwl-body" hidden>
+      <div class="bwl-stats" id="bwl-stats"></div>
+      <div class="my-actions">
+        <input type="text" id="bwl-q" placeholder="Search symbol or name…" autocomplete="off" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:230px;">
+        <select id="bwl-g1" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px;"></select>
+        <select id="bwl-g2" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px;"></select>
+        <button type="button" class="echip" id="bwl-new" aria-pressed="false">New today only</button>
+        <span class="bwl-count" id="bwl-count"></span>
+      </div>
+      <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="bwl-table"></table></div>
+      <div class="gl-note" id="bwl-note"></div>
+    </div>
+  </div>
+</div>
+  </div>
+  <div class="rs-subpanel" id="rs-sub-ps">
+<div id="panel-ps">
+  <div class="card" id="ps-card">
+    <h4>Portfolio scanner<span class="asof" id="ps-asof"></span></h4>
+
+    <div class="ps-box">
+      <b>1. Add a portfolio</b>
+      <div class="my-actions">
+        <select id="ps-strat" class="ps-in"><option>ALLIANCE</option><option>DOVETAIL</option><option>INDIAN ETF</option><option>GLOBAL ETF</option></select>
+        <label class="ps-lab">Month <input type="month" id="ps-month" class="ps-in"></label>
+        <label class="echip ps-file">Choose CSV / Excel file<input type="file" id="ps-file" accept=".csv,.txt,.xlsx,.xls" hidden></label>
+        <span class="ps-lab" id="ps-fname"></span>
+      </div>
+      <div class="gl-msg" id="ps-upmsg" style="margin-top:8px;" hidden></div>
+    </div>
+
+    <div class="ps-box">
+      <b>2. View</b>
+      <div class="my-actions">
+        <select id="ps-sel" class="ps-in" style="min-width:230px;"></select>
+        <button type="button" class="echip" id="ps-del">Delete this portfolio</button>
+        <span style="flex:1;"></span>
+        <button type="button" class="echip" id="ps-csv">⬇ Excel (CSV)</button>
+        <button type="button" class="echip" id="ps-bak">Backup</button>
+        <label class="echip">Restore<input type="file" id="ps-rest" accept=".json" hidden></label>
+      </div>
+      <div class="my-actions">
+        <span class="ps-lab"><b>Index swing</b> (bars each side, or a custom date) — high:</span>
+        <select id="ps-sh" class="ps-in"></select>
+        <input type="date" id="ps-dh" class="ps-in" hidden title="Swing HIGH date of the benchmark">
+        <span class="ps-lab">low:</span>
+        <select id="ps-sl" class="ps-in"></select>
+        <input type="date" id="ps-dl" class="ps-in" hidden title="Swing LOW date of the benchmark">
+        <span class="ps-lab" style="margin-left:8px;"><b>Action cut-offs</b> — INCREASE ≥</span><input type="number" id="ps-t3" class="ps-in ps-num" min="0" max="100">
+        <span class="ps-lab">WATCH &lt;</span><input type="number" id="ps-t2" class="ps-in ps-num" min="0" max="100">
+        <span class="ps-lab">EXIT &lt;</span><input type="number" id="ps-t1" class="ps-in ps-num" min="0" max="100">
+      </div>
+      <div class="my-actions">
+        <span class="ps-lab"><b>Growth &amp; valuation</b> (Indian stocks) — fwd EPS growth (next year) at least</span><input type="number" id="ps-gm" class="ps-in ps-num" min="0" max="200"><span class="ps-lab">%  · fair-value band ±</span><input type="number" id="ps-bd" class="ps-in ps-num" min="0" max="100"><span class="ps-lab">% (above = Undervalued, below = Overvalued)</span>
+      </div>
+      <div class="gl-note" id="ps-anch" style="margin:6px 0 0;"></div>
+    </div>
+
+    <div class="gl-msg" id="ps-msg">Add a portfolio above to begin.</div>
+    <div id="ps-body" hidden>
+      <div class="bwl-stats" id="ps-stats"></div>
+      <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="ps-table"></table></div>
+      <div class="gl-note" id="ps-note"></div>
+    </div>
+    <div id="pi-wrap" class="ps-box" hidden>
+      <b>3. Overweight / underweight vs an index</b>
+      <div class="my-actions">
+        <span class="ps-lab">Compare with</span><select id="pi-idx" class="ps-in"></select>
+        <span class="ps-lab">by</span><select id="pi-lens" class="ps-in"><option value="sec">Sector</option><option value="ind">Industry (country for ACWI)</option><option value="cls">Market-cap class</option><option value="stk">Stock</option></select>
+        <span class="ps-lab">in line within ±</span><input type="number" id="pi-thr" class="ps-in ps-num" value="1" min="0" step="0.5"><span class="ps-lab">pp</span>
+        <label class="ps-lab"><input type="checkbox" id="pi-resc" checked> scale matched holdings to 100%</label>
+      </div>
+      <div id="pi-body"></div>
+    </div>
+  </div>
+</div>
+  </div>
 </section>
 
 <!-- ================= GROWTH & VALUATION ================= -->
@@ -1310,29 +1397,6 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
 </section>
 
 <!-- ================= RH GLOBAL OPPORTUNITIES ================= -->
-<section class="panel" id="panel-bwl">
-  <div class="card" id="bwl-card">
-    <h4>BUY watchlist<span class="asof" id="bwl-asof"></span></h4>
-    <div class="my-actions" style="margin-top:0;">
-      <span class="mp-seg" id="bwl-uni"><button type="button" class="echip" data-u="stocks" aria-pressed="true">Indian stocks</button><button type="button" class="echip" data-u="india_etf" aria-pressed="false">Indian ETFs</button><button type="button" class="echip" data-u="global_etf" aria-pressed="false">Global ETFs</button></span>
-      <span style="flex:1;"></span>
-      <button type="button" class="echip" id="bwl-csv">⬇ Excel (CSV)</button>
-    </div>
-    <div class="gl-msg" id="bwl-msg">Loading…</div>
-    <div id="bwl-body" hidden>
-      <div class="bwl-stats" id="bwl-stats"></div>
-      <div class="my-actions">
-        <input type="text" id="bwl-q" placeholder="Search symbol or name…" autocomplete="off" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px; width:230px;">
-        <select id="bwl-g1" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px;"></select>
-        <select id="bwl-g2" style="padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); font-size:13px;"></select>
-        <button type="button" class="echip" id="bwl-new" aria-pressed="false">New today only</button>
-        <span class="bwl-count" id="bwl-count"></span>
-      </div>
-      <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="bwl-table"></table></div>
-      <div class="gl-note" id="bwl-note"></div>
-    </div>
-  </div>
-</section>
 <section class="panel" id="panel-fund">
   <div class="card">
 <div class="al-ctl fsub" style="margin:0 0 10px;"><span class="ps-lab"><b>Fundamental Scanner</b></span><button type="button" class="echip" data-fsub="growth" aria-pressed="false">Growth &amp; Valuation</button><button type="button" class="echip" data-fsub="fund" aria-pressed="true">Quality</button><button type="button" class="echip" data-fsub="ratio" aria-pressed="false">Ratio Chart</button></div>
@@ -1394,66 +1458,6 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
         <div class="al-ctl"><input type="search" id="al-q" class="ps-in" placeholder="Search stock / sector…" style="min-width:220px;"><span id="al-filters"></span><span style="flex:1;"></span><button type="button" class="echip" id="al-csv">⬇ Excel (CSV)</button></div>
         <div class="gtm-scroll" style="max-height:520px;"><table class="mp-table al-table" id="al-htab"></table></div>
       </div>
-    </div>
-  </div>
-</section>
-<section class="panel" id="panel-ps">
-  <div class="card" id="ps-card">
-    <h4>Portfolio scanner<span class="asof" id="ps-asof"></span></h4>
-
-    <div class="ps-box">
-      <b>1. Add a portfolio</b>
-      <div class="my-actions">
-        <select id="ps-strat" class="ps-in"><option>ALLIANCE</option><option>DOVETAIL</option><option>INDIAN ETF</option><option>GLOBAL ETF</option></select>
-        <label class="ps-lab">Month <input type="month" id="ps-month" class="ps-in"></label>
-        <label class="echip ps-file">Choose CSV / Excel file<input type="file" id="ps-file" accept=".csv,.txt,.xlsx,.xls" hidden></label>
-        <span class="ps-lab" id="ps-fname"></span>
-      </div>
-      <div class="gl-msg" id="ps-upmsg" style="margin-top:8px;" hidden></div>
-    </div>
-
-    <div class="ps-box">
-      <b>2. View</b>
-      <div class="my-actions">
-        <select id="ps-sel" class="ps-in" style="min-width:230px;"></select>
-        <button type="button" class="echip" id="ps-del">Delete this portfolio</button>
-        <span style="flex:1;"></span>
-        <button type="button" class="echip" id="ps-csv">⬇ Excel (CSV)</button>
-        <button type="button" class="echip" id="ps-bak">Backup</button>
-        <label class="echip">Restore<input type="file" id="ps-rest" accept=".json" hidden></label>
-      </div>
-      <div class="my-actions">
-        <span class="ps-lab"><b>Index swing</b> (bars each side, or a custom date) — high:</span>
-        <select id="ps-sh" class="ps-in"></select>
-        <input type="date" id="ps-dh" class="ps-in" hidden title="Swing HIGH date of the benchmark">
-        <span class="ps-lab">low:</span>
-        <select id="ps-sl" class="ps-in"></select>
-        <input type="date" id="ps-dl" class="ps-in" hidden title="Swing LOW date of the benchmark">
-        <span class="ps-lab" style="margin-left:8px;"><b>Action cut-offs</b> — INCREASE ≥</span><input type="number" id="ps-t3" class="ps-in ps-num" min="0" max="100">
-        <span class="ps-lab">WATCH &lt;</span><input type="number" id="ps-t2" class="ps-in ps-num" min="0" max="100">
-        <span class="ps-lab">EXIT &lt;</span><input type="number" id="ps-t1" class="ps-in ps-num" min="0" max="100">
-      </div>
-      <div class="my-actions">
-        <span class="ps-lab"><b>Growth &amp; valuation</b> (Indian stocks) — fwd EPS growth (next year) at least</span><input type="number" id="ps-gm" class="ps-in ps-num" min="0" max="200"><span class="ps-lab">%  · fair-value band ±</span><input type="number" id="ps-bd" class="ps-in ps-num" min="0" max="100"><span class="ps-lab">% (above = Undervalued, below = Overvalued)</span>
-      </div>
-      <div class="gl-note" id="ps-anch" style="margin:6px 0 0;"></div>
-    </div>
-
-    <div class="gl-msg" id="ps-msg">Add a portfolio above to begin.</div>
-    <div id="ps-body" hidden>
-      <div class="bwl-stats" id="ps-stats"></div>
-      <div class="gtm-scroll" style="max-height:none;"><table class="mp-table" id="ps-table"></table></div>
-      <div class="gl-note" id="ps-note"></div>
-    </div>
-    <div id="pi-wrap" class="ps-box" hidden>
-      <b>3. Overweight / underweight vs an index</b>
-      <div class="my-actions">
-        <span class="ps-lab">Compare with</span><select id="pi-idx" class="ps-in"></select>
-        <span class="ps-lab">by</span><select id="pi-lens" class="ps-in"><option value="sec">Sector</option><option value="ind">Industry (country for ACWI)</option><option value="cls">Market-cap class</option><option value="stk">Stock</option></select>
-        <span class="ps-lab">in line within ±</span><input type="number" id="pi-thr" class="ps-in ps-num" value="1" min="0" step="0.5"><span class="ps-lab">pp</span>
-        <label class="ps-lab"><input type="checkbox" id="pi-resc" checked> scale matched holdings to 100%</label>
-      </div>
-      <div id="pi-body"></div>
     </div>
   </div>
 </section>
@@ -5272,7 +5276,7 @@ html[data-locked="1"]{overflow:hidden;}
     var out = [['Symbol', 'Name', 'Group', 'Last close', '1D %', 'Score', 'vs index swing high %', 'vs index swing low %', 'RS-Ratio', 'RS-Momentum', 'COT bullish days', 'On list days', 'On list since']].concat(r.map(function(x){ return [x.sym, x.name, x.group, x.cmp, x.chg, x.score, x.exH, x.exL, x.R, x.M, x.days_cot, x.days_all, x.since]; }));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.map(function(l){ return l.map(q).join(','); }).join('\n')], {type:'text/csv'})); a.download = 'buy_watchlist_' + uni + '_' + D[uni].asof + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   }
-  document.querySelectorAll('[data-panel="bwl"]').forEach(function(b){ b.addEventListener('click', function(){ if(!started) loadAll(); }); });
+  document.querySelectorAll('.rs-subnav button[data-rsub="bwl"]').forEach(function(b){ b.addEventListener('click', function(){ if(!started) loadAll(); }); });
   $('bwl-uni').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; uni = b.dataset.u; g1 = g2 = ''; qtxt = ''; $('bwl-q').value = ''; onlyNew = false; $('bwl-new').setAttribute('aria-pressed', 'false'); render(); });
   $('bwl-q').addEventListener('input', function(){ qtxt = this.value; if(D[uni]) table(); });
   $('bwl-g1').addEventListener('change', function(){ g1 = this.value; table(); });
@@ -5280,7 +5284,7 @@ html[data-locked="1"]{overflow:hidden;}
   $('bwl-new').addEventListener('click', function(){ onlyNew = !onlyNew; this.setAttribute('aria-pressed', onlyNew ? 'true' : 'false'); table(); });
   $('bwl-table').addEventListener('click', function(e){ var th = e.target.closest('th'); if(!th || !th.dataset.k) return; var k = th.dataset.k; sortD = (sortK === k) ? -sortD : (k === 'sym' ? 1 : -1); sortK = k; table(); });
   $('bwl-csv').addEventListener('click', csv);
-  setInterval(function(){ if(started && !document.hidden && $('panel-bwl').classList.contains('active')) loadAll(); }, 30 * 60 * 1000);
+  setInterval(function(){ if(started && !document.hidden && $('rs-sub-bwl').classList.contains('active') && $('panel-rs').classList.contains('active')) loadAll(); }, 30 * 60 * 1000);
 })();
 </script><script>
 (function(){
@@ -5483,7 +5487,7 @@ html[data-locked="1"]{overflow:hidden;}
   // ---------- events
   var d = new Date(); $('ps-month').value = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
   load();
-  document.querySelectorAll('[data-panel="ps"]').forEach(function(b){ b.addEventListener('click', function(){ if(!started) loadData(); }); });
+  document.querySelectorAll('.rs-subnav button[data-rsub="ps"]').forEach(function(b){ b.addEventListener('click', function(){ if(!started) loadData(); }); });
   $('ps-file').addEventListener('change', function(){ onFile(this.files[0]); });
   $('ps-sel').addEventListener('change', function(){ selId = this.value; render(); });
   $('ps-del').addEventListener('click', function(){ var c = cur(); if(!c) return; if(!window.confirm('Delete ' + lbl(c) + '?')) return; S.portfolios = S.portfolios.filter(function(p){ return p.id !== c.id; }); selId = ''; save(); render(); });
@@ -6117,6 +6121,26 @@ html[data-locked="1"]{overflow:hidden;}
 #panel-rs #panel-quant td,#panel-rs #panel-quant th{text-align:left;cursor:default;height:auto;}
 #panel-rs #panel-quant th.sortable{cursor:pointer;}
 #panel-rs #panel-quant table{font-size:12.5px;}
+/* ---- shared helper styles (kept after removing Model Portfolio) ---- */
+.mp-seg{display:flex; gap:8px; flex-wrap:wrap;}
+.mp-sub{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; margin:12px 0 6px;}
+.mp-table{border-collapse:collapse; width:100%; font-size:13px;}
+.mp-table th{position:sticky; top:0; background:var(--surface-2); z-index:2; text-align:right; padding:9px 12px; white-space:nowrap; font-weight:700; color:var(--ink-soft); border-bottom:1px solid var(--line-strong); font-size:11.5px; text-transform:uppercase; letter-spacing:.04em;}
+.mp-table th.l, .mp-table td.l{text-align:left;}
+.mp-table td{padding:8px 12px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums;}
+.mp-table tr.grp td{background:var(--surface-2); color:var(--muted); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; font-weight:700; text-align:left;}
+.mp-table td .sym{font-weight:700; color:var(--ink);}
+.mp-table td .nm{display:block; font-size:10.5px; color:var(--muted); font-weight:400; margin-top:1px; max-width:200px; overflow:hidden; text-overflow:ellipsis;}
+.mp-table tr.tot td{background:var(--surface-2); font-weight:700; border-top:1px solid var(--line-strong);}
+.mp-table tr.recent td{background:rgba(255,153,51,0.08);}
+.my-actions{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0 6px;}
+/* tables that now live inside Quant Analysis keep their own look */
+#panel-rs .mp-table{border-collapse:collapse;width:100%;font-size:13px;}
+#panel-rs .mp-table th{height:auto;cursor:auto;padding:9px 12px;text-align:right;white-space:nowrap;z-index:2;}
+#panel-rs .mp-table th.sortable,#panel-rs .mp-table th[data-k]{cursor:pointer;}
+#panel-rs .mp-table th.l,#panel-rs .mp-table td.l{text-align:left;}
+#panel-rs .mp-table td{padding:8px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);}
+#panel-rs .mp-table tr.grp td{text-align:left;border-bottom:0;}
 nav.tabs{flex-wrap:wrap;overflow-x:visible;row-gap:8px;}
 nav.tabs button{flex:0 0 auto;}
 </style>
@@ -6460,7 +6484,7 @@ nav.tabs button{flex:0 0 auto;}
       var o = ['' + P.last.lensName + ',Portfolio %,' + P.last.I.l + ' %,Active pp']; P.last.items.forEach(function(x){ o.push([csvq(x.l), x.p.toFixed(2), x.i.toFixed(2), x.v.toFixed(2)].join(',')); }); dl('portfolio-vs-index.csv', o.join('\n')); });
     var t = null, go = function(){ clearTimeout(t); t = setTimeout(function(){ pRender(false); }, 120); };
     ['ps-table', 'ps-sel', 'ps-msg'].forEach(function(id){ var n = $(id); if(n) new MutationObserver(go).observe(n, {childList: true, attributes: true, subtree: false}); });
-    document.querySelectorAll('[data-panel="ps"]').forEach(function(b){ b.addEventListener('click', function(){ setTimeout(function(){ pRender(true); }, 400); }); });
+    document.querySelectorAll('.rs-subnav button[data-rsub="ps"]').forEach(function(b){ b.addEventListener('click', function(){ setTimeout(function(){ pRender(true); }, 400); }); });
     pRender(true);
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pInit); else pInit();
