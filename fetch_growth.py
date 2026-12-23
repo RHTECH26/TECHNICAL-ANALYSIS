@@ -124,31 +124,55 @@ def _rows_from_raw(raw, columns):
     return pd.DataFrame([[r["s"], *r["d"]] for r in data], columns=columns)
 
 
-def fetch_universe():
-    from tradingview_screener import Query, Column
+TV_HDR = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+          "Content-Type": "application/json", "Origin": "https://www.tradingview.com", "Referer": "https://www.tradingview.com/"}
 
+
+def tv_scan(columns, filters=None, start=0, end=1000, index=None, sort=True):
+    """Direct call to TradingView's scanner web address (no add-on library needed). Returns the raw reply."""
+    import requests
+    body = {"markets": ["india"], "options": {"lang": "en"}, "columns": list(columns), "range": [start, end],
+            "symbols": {"query": {"types": []}, "tickers": []}}
+    if filters:
+        body["filter"] = filters
+    if sort:
+        body["sort"] = {"sortBy": "market_cap_basic", "sortOrder": "desc"}
+    if index:
+        body["symbols"]["groups"] = [{"type": "index", "values": [index]}]
+    last = None
+    for k in range(4):
+        try:
+            r = requests.post("https://scanner.tradingview.com/india/scan", headers=TV_HDR, data=json.dumps(body), timeout=90)
+            if r.status_code == 200:
+                return r.json()
+            last = "HTTP %s %s" % (r.status_code, r.text[:120])
+        except Exception as e:
+            last = str(e)[:120]
+        time.sleep(2 + 3 * k)
+    raise RuntimeError("TradingView scan failed: %s" % last)
+
+
+def fetch_universe():
     columns = ["ticker", *TV_COLS]
     # Try the strictest filter first; if TradingView returns nothing, fall back to simpler ones
     # (and tidy up in pandas afterwards). The log says which one was used.
+    EX = {"left": "exchange", "operation": "equal", "right": "NSE"}
+    ST = {"left": "type", "operation": "equal", "right": "stock"}
+    CM = {"left": "typespecs", "operation": "has", "right": ["common"]}
     variants = [
-        ("exchange + stock + common", [Column("exchange") == "NSE", Column("type") == "stock", Column("typespecs").has("common")]),
-        ("exchange + stock",          [Column("exchange") == "NSE", Column("type") == "stock"]),
-        ("exchange only",             [Column("exchange") == "NSE"]),
+        ("exchange + stock + common", [EX, ST, CM]),
+        ("exchange + stock",          [EX, ST]),
+        ("exchange only",             [EX]),
     ]
     page = 1000
     for label, filters in variants:
         frames, offset = [], 0
         while True:
-            q = (
-                Query()
-                .set_markets("india")
-                .select(*TV_COLS)
-                .where(*filters)
-                .order_by("market_cap_basic", ascending=False)
-                .offset(offset)
-                .limit(offset + page)   # NB: in this library limit() is the END of the row range, not a count
-            )
-            raw = q.get_scanner_data_raw()
+            try:
+                raw = tv_scan(TV_COLS, filters, offset, offset + page)
+            except Exception as e:
+                print(f"  [{label}] {e}")
+                break
             total = raw.get("totalCount") or 0
             df = _rows_from_raw(raw, columns)
             print(f"  [{label}] offset={offset}: {len(df)} rows (TradingView total {total})")
@@ -171,12 +195,10 @@ def fetch_universe():
 
 def fetch_index_members():
     """Returns ({index_code: set(tickers)}, [meta dicts]) for every index in INDEXES."""
-    from tradingview_screener import Query
-
     members, meta = {}, []
     for code, label, group in INDEXES:
         try:
-            raw = Query().select("name").set_index(f"SYML:NSE;{code}").limit(1000).get_scanner_data_raw()
+            raw = tv_scan(["name"], None, 0, 1000, index=f"SYML:NSE;{code}", sort=False)
             tickers = {r["s"] for r in (raw.get("data") or [])}
         except Exception as e:
             print(f"  index {code}: failed ({str(e)[:60]})")
