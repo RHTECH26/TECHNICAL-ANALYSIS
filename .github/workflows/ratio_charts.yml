@@ -23,7 +23,7 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add data/ratio_charts.json
+          git add data/ratio_charts.json data/ratio_raw.json
           git diff --cached --quiet && exit 0
           git commit -m "Update ratio charts"
           for i in 1 2 3 4 5 6; do git pull --rebase -X theirs origin main && git push && break || sleep $((i*6)); done
