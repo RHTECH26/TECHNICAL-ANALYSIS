@@ -26,7 +26,6 @@ jobs:
       - name: Install packages
         run: |
           pip install pandas yfinance requests
-          pip install "tradingview-screener==3.0.0" || pip install --pre tradingview-screener || pip install "git+https://github.com/shner-elmo/TradingView-Screener.git"
 
       - name: Build data/growth.json
         run: python fetch_growth.py
