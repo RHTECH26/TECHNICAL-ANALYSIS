@@ -383,12 +383,15 @@ def target_weights(m, f, pos, cx, prev, ml):
         w = cap_weights(w, maxw)
     elif kind == "invvol":
         w = w_invvol(chosen, vol, maxw)
-    elif kind == "erc":
-        w = w_erc(chosen, R, maxw)
-    elif kind == "minvar":
-        w = w_minvar(chosen, R, maxw)
-    elif kind == "hrp":
-        w = w_hrp(chosen, R, maxw)
+    elif kind in ("erc", "minvar", "hrp"):
+        if len(chosen) < 3:                      # too few names for an optimiser: simple inverse-volatility weights
+            w = w_invvol(chosen, vol, maxw)
+        else:
+            try:
+                w = {"erc": w_erc, "minvar": w_minvar, "hrp": w_hrp}[kind](chosen, R, maxw)
+            except Exception as e:               # never let one bad month stop the whole run
+                print("   optimiser %s failed at %s (%s) - using inverse-volatility weights" % (kind, cx.C.index[pos].date(), type(e).__name__), flush=True)
+                w = w_invvol(chosen, vol, maxw)
     else:
         raise ValueError(kind)
     if m.get("voltarget") and w:
@@ -634,7 +637,11 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     prev_models = {x["id"]: x for x in (prev_out or {}).get("models", [])}
     events = []
     for m in use:
-        res = run_model(m, cx, EXT, RB, FR, MLS)
+        try:
+            res = run_model(m, cx, EXT, RB, FR, MLS)
+        except Exception as e:                   # one broken model must not stop the others
+            print("   model %s skipped: %s %s" % (m["id"], type(e).__name__, str(e)[:100]), flush=True)
+            continue
         if res["start_k"] is None:
             continue
         eqs = pd.Series(res["eq"], index=idx).dropna()
