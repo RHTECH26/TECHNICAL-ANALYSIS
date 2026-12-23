@@ -3,6 +3,7 @@ Ratio charts: index price, P/E and EPS history  ->  data/ratio_charts.json
 
 Yahoo Finance has index PRICES but no history of index P/E or EPS, so:
   * Easiest when GitHub is blocked: run get_index_pe.js once in your own browser and upload index_pe_all.json to index_pe/
+  * NEW: NSE daily all-index files (nsearchives.nseindia.com ind_close_all_*.csv) - close + P/E for every index, read automatically
   * P/E history   : NSE's own index P/E series (niftyindices.com "Historical PE/PB/Div-yield" - the numbers NSE publishes)
   * price history : niftyindices.com, falling back to Yahoo Finance
   * EPS           : index price / index P/E  (the earnings behind the index)
@@ -181,6 +182,150 @@ def local_csv(name):
     return None, None
 
 
+# ---------------------------------------------------------------------------------------------
+# NSE daily "all indices" file  (one file per trading day, ~147 indices, has Close and P/E)
+#   https://nsearchives.nseindia.com/content/indices/ind_close_all_DDMMYYYY.csv
+# We read one day per week (Friday, else the day before) and keep a small cache in data/ratio_raw.json
+# so later runs only add the newest weeks.
+# ---------------------------------------------------------------------------------------------
+ARCH = os.environ.get("ARCH_BASE", "https://nsearchives.nseindia.com/content/indices/")
+RAW = "data/ratio_raw.json"
+AHDR = {"User-Agent": HDR["User-Agent"], "Accept": "text/csv,*/*"}
+
+
+def norm(s):
+    return re.sub(r"[^a-z0-9]", "", str(s).lower())
+
+
+def parse_day(text, want):
+    """-> {normname: (close, pe)} for the wanted names"""
+    out = {}
+    rd = list(csv.reader(io.StringIO(text)))
+    if not rd:
+        return out
+    hdr = [c.strip().lower() for c in rd[0]]
+    try:
+        ci = next(i for i, c in enumerate(hdr) if c.startswith("closing") or c == "close")
+        pi = next(i for i, c in enumerate(hdr) if c in ("p/e", "pe"))
+    except StopIteration:
+        return out
+    for r in rd[1:]:
+        if len(r) <= max(ci, pi):
+            continue
+        n = norm(r[0])
+        if n in want:
+            c, p = fnum(r[ci]), fnum(r[pi])
+            if c and p:
+                out[n] = (c, p)
+    return out
+
+
+def get_day(d, want):
+    """one calendar day -> ('ok', data) / ('none', None) = no file that day / ('err', None) = refused"""
+    url = "%sind_close_all_%s.csv" % (ARCH, d.strftime("%d%m%Y"))
+    try:
+        r = SES.get(url, headers=AHDR, timeout=30)
+    except Exception:
+        return "err", None
+    if r.status_code == 404:
+        return "none", None
+    if r.status_code != 200 or r.text.lstrip()[:1] == "<":
+        return "err", None
+    return "ok", parse_day(r.text, want)
+
+
+def week_data(fri, want):
+    errs = 0
+    for k in range(0, 5):                                   # Fri, Thu, Wed, Tue, Mon
+        d = fri - timedelta(days=k)
+        st, data = get_day(d, want)
+        if st == "ok" and data:
+            return d, data, errs
+        if st == "err":
+            errs += 1
+    return None, None, errs
+
+
+def archive_series(wanted):
+    """wanted: {normname: [names]} -> {normname: {date:(close,pe)}} or None when blocked"""
+    from concurrent.futures import ThreadPoolExecutor
+    want = set(wanted)
+    cache = {"floor": None, "series": {}}
+    if os.path.exists(RAW):
+        try:
+            cache = json.load(open(RAW))
+        except Exception:
+            pass
+    ser = cache.setdefault("series", {})
+    floor = cache.get("floor")
+    today = datetime.now(timezone.utc).date()
+    fri = today - timedelta(days=(today.weekday() - 4) % 7)
+    start = datetime(START, 1, 1).date()
+    have = {d for v in ser.values() for d in v}
+    todo = []
+    f = fri
+    while f >= start:
+        recent = (today - f).days <= 14
+        if recent or (not any((f - timedelta(days=k)).isoformat() in have for k in range(5)) and not (floor and f.isoformat() < floor[:10] and (datetime.strptime(floor[:10], '%Y-%m-%d').date() - f).days > 8)):
+            todo.append(f)
+        f -= timedelta(days=7)
+    if not todo:
+        print("   archive cache is up to date")
+    print("NSE daily index files: %d weeks to read (cache has %d days)" % (len(todo), len(have)), flush=True)
+    miss = 0
+    errtot = oktot = 0
+    reached = None
+    for i in range(0, len(todo), 16):
+        batch = todo[i:i + 16]
+        with ThreadPoolExecutor(8) as ex:
+            res = list(ex.map(lambda x: week_data(x, want), batch))
+        for fr, (d, data, errs) in zip(batch, res):
+            errtot += errs
+            if data:
+                oktot += 1
+                miss = 0
+                reached = d.isoformat()
+                for n, (c, p) in data.items():
+                    ser.setdefault(n, {})[d.isoformat()] = [c, p]
+            else:
+                miss += 1
+        if oktot == 0 and i == 0:
+            print("   first batch returned nothing (refused/blocked: %d errors)" % errtot)
+            return None
+        if miss >= 40:
+            cache["floor"] = reached or batch[-1].isoformat()
+            print("   no more files before ~%s - stopping there" % cache["floor"])
+            break
+        time.sleep(0.3)
+    os.makedirs("data", exist_ok=True)
+    json.dump(cache, open(RAW, "w"), separators=(",", ":"))
+    print("   archive: %d weekly files read, %d refused" % (oktot, errtot))
+    out = {}
+    for n, v in ser.items():
+        out[n] = {pdate(d): tuple(x) for d, x in v.items()}
+    return out
+
+
+_ARC = [None]
+
+
+def archive(names):
+    if _ARC[0] is None:
+        want = {}
+        for _, _, _, nms, _ in INDICES:
+            for nm in nms:
+                want[norm(nm)] = nm
+        _ARC[0] = archive_series(want) or {}
+    for nm in names:
+        x = _ARC[0].get(norm(nm))
+        if x and len(x) > 50:
+            pe = {d: v[1] for d, v in x.items()}
+            px = {d: v[0] for d, v in x.items()}
+            print("   using NSE daily files:", nm, len(pe), "weekly points")
+            return pe, px
+    return None, None
+
+
 def yahoo_px(cands):
     try:
         import yfinance as yf
@@ -231,6 +376,10 @@ def main():
             if pe:
                 used = nm
                 break
+        if not pe:
+            pe, px = archive(names)
+            if pe:
+                used = names[0]
         if not pe:
             for nm in names:
                 pe, px = nse_series(nm)
