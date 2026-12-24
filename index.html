@@ -1106,10 +1106,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
       <span class="ps-lab">Quant model</span>
       <select id="qp-model" class="ps-in" style="min-width:290px;"></select>
       <span class="al-badge" id="qp-lvl"></span>
-      <span style="flex:1;"></span>
-      <button type="button" class="echip" id="qp-howbtn" aria-pressed="false">How it works &amp; limits</button>
     </div>
-    <div class="al-card" id="qp-how" hidden></div>
     <div class="gl-msg" id="qp-msg">Loading…</div>
     <div id="qp-body" hidden>
       <div id="qp-alert"></div>
@@ -6848,15 +6845,7 @@ nav.tabs button{flex:0 0 auto;}
     $('qp-model').innerHTML = sel;
     $('qp-lvl').textContent = m.level + ' · ' + m.stats.years + ' yrs tested · since ' + m.start;
     S.ovl = S.ovl.filter(function(i){ return i !== S.id && D.models.some(function(x){ return x.id === i; }); }).slice(0, 3);
-    howBox(D, m); alertBox(D, m); kpi(D, m); charts(D, m); mlBox(m); board(D); holdings(D, m); statsTab(D, m); logTab(D, m); txTab(D, m);
-  }
-
-  function howBox(D, m){
-    var al = D.assumptions.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('');
-    $('qp-how').innerHTML = '<div class="qp-how"><b>' + esc(m.name) + '</b> - ' + esc(m.desc) + '<h6>Rules</h6><ul>' + m.rules.map(function(r){ return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' +
-      '<h6>Suitable for</h6><ul><li>' + m.uni.map(function(u){ return UNI.filter(function(x){ return x.k === u; })[0].l.split(' ·')[0]; }).join(', ') + (m.uni.length < 3 ? ' (models that do not make sense for the other universes are hidden there)' : '') + '</li></ul>' +
-      '<h6>Assumptions used for every model</h6><ul>' + al + '</ul>' +
-      '<h6>Please read</h6><ul><li>Back-tests are simulations on past prices - not a promise or advice.</li><li>Only price-based factors can be back-tested honestly. Value and Quality factors from the guide need "what was known on that date" fundamentals, which are not available, so they are not part of these results.</li><li>Models with a gap in start date (machine-learning models need 3 years of training first) cannot be compared by CAGR alone; the chart re-bases everything to the common start.</li></ul></div>';
+    alertBox(D, m); kpi(D, m); charts(D, m); mlBox(m); board(D); holdings(D, m); statsTab(D, m); logTab(D, m); txTab(D, m);
   }
 
   function alertBox(D, m){
@@ -7024,7 +7013,6 @@ nav.tabs button{flex:0 0 auto;}
       if((b = t.closest('[data-pick]'))){ S.id = b.dataset.pick; S.txN = 200; render(); return; }
       if((b = t.closest('[data-a]'))){ S.act = b.dataset.a; S.txN = 200; render(); return; }
       if(t.id === 'qp-log'){ S.log = !S.log; render(); return; }
-      if(t.id === 'qp-howbtn'){ var h = $('qp-how'); h.hidden = !h.hidden; t.setAttribute('aria-pressed', h.hidden ? 'false' : 'true'); return; }
       if(t.id === 'qp-more'){ S.txN += 400; render(); return; }
       if(t.id === 'qp-csv'){ csv(); return; }
     });
