@@ -3858,6 +3858,8 @@ html[data-locked="1"]{overflow:hidden;}
     {k:'eg2',    l:'FY2E',       g:'EPS growth %',     t:'p'},
     {k:'rg1',    l:'FY1E',       g:'Revenue growth %', t:'p'},
     {k:'rg2',    l:'FY2E',       g:'Revenue growth %', t:'p'},
+    {k:'evs',    l:'EV/Sales',   g:'EV/Sales',         t:'n2'},
+    {k:'evsg',   l:'÷ Rev growth FY1E', g:'EV/Sales', t:'n2', tip:'EV/Sales divided by FY1E revenue growth % (like a PEG on sales). Lower = cheaper for the growth. Blank when growth is below 1% or EV/Sales is not available.'},
     {k:'pe',     l:'PE (TTM)',   g:'PE',               t:'n1'},
     {k:'ipe',    l:'Ind PE',     g:'PE',               t:'ipe'},
     {k:'fv',     l:'FV ₹',       g:'Fair value',       t:'n0'},
@@ -3890,7 +3892,7 @@ html[data-locked="1"]{overflow:hidden;}
     COLS.forEach(function(c){
       var ar = sortK===c.k ? ' '+(asc?'▲':'▼') : '';
       var left = (c.t==='stock'||c.t==='txt'||c.t==='flags');
-      h += '<th class="'+(left?'':'num ')+(c.t==='stock'?'gv-stick ':'')+'" data-k="'+c.k+'">'+esc(c.l)+ar+'</th>';
+      h += '<th class="'+(left?'':'num ')+(c.t==='stock'?'gv-stick ':'')+'" data-k="'+c.k+'"'+(c.tip?' title="'+esc(c.tip)+'"':'')+'>'+esc(c.l)+ar+'</th>';
     });
     $('gv-head').innerHTML = '<tr class="g">'+g+'</tr><tr class="h">'+h+'</tr>';
   }

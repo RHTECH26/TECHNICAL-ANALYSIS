@@ -11,6 +11,7 @@ What it does, once per run:
   3. Computes, per stock:
         EPS growth  : FY1E vs last reported FY, FY2E vs FY1E
         Rev growth  : same two
+        EV/Sales    : TradingView EV / revenue (TTM); EV/Sales / growth = EV/Sales divided by FY1E revenue growth %
         Industry PE : median PE of peers in the same industry
         FV          = Industry PE x TTM EPS             (+ % diff vs CMP)
         TGT FY1     = Industry PE x FY1E EPS            (+ % diff vs CMP)
@@ -193,6 +194,33 @@ def fetch_universe():
     raise RuntimeError("TradingView returned no NSE stocks with any filter")
 
 
+def fetch_ev_sales():
+    """EV / Sales (TTM) for every NSE stock, as {name: value}. Optional: if TradingView refuses the column,
+    the page simply shows blanks for EV/Sales and the run carries on."""
+    EX = {"left": "exchange", "operation": "equal", "right": "NSE"}
+    ST = {"left": "type", "operation": "equal", "right": "stock"}
+    cols = ["name", "enterprise_value_to_revenue_ttm"]
+    out, offset, page = {}, 0, 1000
+    try:
+        while True:
+            raw = tv_scan(cols, [EX, ST], offset, offset + page)
+            data = raw.get("data") or []
+            for r in data:
+                d = r["d"]
+                v = num(d[1])
+                if v is not None:
+                    out[str(d[0])] = v
+            offset += page
+            if not data or offset >= (raw.get("totalCount") or 0):
+                break
+            time.sleep(0.5)
+    except Exception as e:
+        print(f"  EV/Sales not available this run ({e}) - column will be blank")
+        return {}
+    print(f"TradingView EV/Sales: {len(out)} stocks")
+    return out
+
+
 def fetch_index_members():
     """Returns ({index_code: set(tickers)}, [meta dicts]) for every index in INDEXES."""
     members, meta = {}, []
@@ -316,7 +344,8 @@ def add_industry_pe(df):
     return df
 
 
-def build_rows(tv, yahoo, members=None):
+def build_rows(tv, yahoo, members=None, ev_sales=None):
+    ev_sales = ev_sales or {}
     df = pd.DataFrame({
         "ticker": tv["ticker"],
         "name": tv["name"],
@@ -378,6 +407,10 @@ def build_rows(tv, yahoo, members=None):
         rev_g1 = pct(rev1, base_rev)
         rev_g2 = pct(rev2, base_for_rg2)
 
+        # ---- EV/Sales and EV/Sales per point of revenue growth (like a PEG, but on sales) ----
+        evs = ev_sales.get(r.name)
+        evs_g = (evs / rev_g1) if (evs is not None and evs > 0 and rev_g1 is not None and rev_g1 >= 1) else None
+
         # ---- flags ----
         if r.eps_ttm is None or r.eps_ttm <= 0:
             flags.append("loss")
@@ -407,6 +440,7 @@ def build_rows(tv, yahoo, members=None):
             "eps1": rnd(eps1), "eps2": rnd(eps2),
             "eg1": rnd(eps_g1, 1), "eg2": rnd(eps_g2, 1),
             "rg1": rnd(rev_g1, 1), "rg2": rnd(rev_g2, 1),
+            "evs": rnd(evs, 2), "evsg": rnd(evs_g, 2),
             "pe": rnd(r.pe, 1), "ipe": rnd(ipe, 1), "ipe_n": r.ind_pe_n, "ipe_b": r.ind_pe_basis,
             "fv": rnd(fv), "fvd": rnd(diff(fv), 1),
             "t1": rnd(tgt1), "t1d": rnd(diff(tgt1), 1),
@@ -432,7 +466,8 @@ def main():
     yahoo = fetch_yahoo(wanted)
 
     members, index_meta = fetch_index_members()
-    rows = build_rows(tv, yahoo, members)
+    ev_sales = fetch_ev_sales()
+    rows = build_rows(tv, yahoo, members, ev_sales)
     ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
     payload = {
         "updated": dt.datetime.now(ist).strftime("%d %b %Y, %H:%M IST"),
