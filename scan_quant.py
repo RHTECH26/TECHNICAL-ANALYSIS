@@ -136,16 +136,20 @@ CMODELS = [
     dict(id="c_blend_reg", name="Contrarian Composite + Market Filter", level="Contrarian", uni=CU, score="cblend", w="invvol", pre="notcrash", regime=True,
          desc="The composite, but fully in cash while the benchmark is below its 200-day average - avoids buying dips in a bear market.",
          rules=["Same as Contrarian Composite", "If benchmark < 200-day average: all cash until it recovers"]),
-    dict(id="c_ml_enet", name="ML: Contrarian Elastic Net Ranker", level="Contrarian", uni=CU, score="ml_enet", w="invvol", ml=True,
+    dict(id="c_ltrev_lc", name="Long-Term Loser Reversal · Low-Churn (Nifty 200, 6-month)", level="Contrarian", uni=CU, score="ltrev", w="invvol", pre="notcrash", months=(6, 12), members="nifty200", buffer=2.0,
+         desc="The 3-year loser reversal built for very low churn: stocks are limited to the Nifty 200, rebalanced only every 6 months (end of June and December) and a holding is kept until it falls out of the top 2 x N. Global ETFs: same rules on the full ETF list.",
+         rules=["Universe: Nifty 200 members (stocks); all liquid ETFs (global ETFs)", "Score = return from 36 to 12 months ago, worst first; skip names down more than 35% in the last 12 months", "Rebalance only at the end of June and December", "A holding stays while it ranks inside the top 2 x N; inverse-volatility weights"]),
+    dict(id="c_ml_enet", name="ML: Contrarian Elastic Net Ranker", level="Contrarian", uni=CU, score="ml_enet", w="invvol", ml=True, mlset="c",
          desc="Linear model trained walk-forward on oversold / reversal features (RSI, 20-day z-score, 1-month and 3-year returns, drawdown, volume spike) to predict next-month rank.",
          rules=["12 reversal-style features, rank-normalised each month", "Target: next-month cross-sectional rank", "Walk-forward: train on the past 36-60 months, 1-month embargo, refit quarterly", "Top N by predicted rank, inverse-volatility weights"]),
-    dict(id="c_ml_lgbm", name="ML: Contrarian LightGBM Ranker", level="Contrarian", uni=CU, score="ml_lgbm", w="invvol", ml=True,
+    dict(id="c_ml_lgbm", name="ML: Contrarian LightGBM Ranker", level="Contrarian", uni=CU, score="ml_lgbm", w="invvol", ml=True, mlset="c",
          desc="Gradient-boosted trees on the same reversal features - learns when a dip is worth buying and when it is a falling knife.",
          rules=["Same features and walk-forward set-up as the Elastic Net", "150 shallow trees, strong regularisation", "Top N by predicted rank, inverse-volatility weights"]),
-    dict(id="c_ml_blend", name="ML Blend (50% contrarian composite / 50% ML)", level="Contrarian", uni=CU, score="c_ml_blend", w="invvol", ml=True, pre="notcrash",
+    dict(id="c_ml_blend", name="ML Blend (50% contrarian composite / 50% ML)", level="Contrarian", uni=CU, score="c_ml_blend", w="invvol", ml=True, mlset="c", pre="notcrash",
          desc="Half the rules-based contrarian composite, half the contrarian LightGBM score. The rules anchor the ML so it does not chase noise.",
          rules=["Score = 0.5 x contrarian composite z-score + 0.5 x LightGBM z-score", "Skip names down more than 35% in 12 months", "Top N, inverse-volatility weights"]),
 ]
+MODELS += CMODELS
 
 
 # ------------------------------------------------------------------ small helpers
@@ -429,7 +433,7 @@ def target_weights(m, f, pos, cx, prev, ml):
         return {}, s
     order = list(s.index)
     rank = {t: i for i, t in enumerate(order)}
-    keep = [t for t in order if t in prev and rank[t] < int(BUFFER * N)]
+    keep = [t for t in order if t in prev and rank[t] < int(m.get("buffer", BUFFER) * N)]
     per = m.get("per_grp")
     if per is None:
         per = cx.grp_cap
@@ -688,7 +692,7 @@ def qtxt(t, step):
     return t
 
 
-def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=False, models=None, step=1, contrarian=False):
+def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=False, models=None, step=1):
     cfg = dict(CFG[uid])
     ysyms = [u[0] for u in uni if u[0] in frames]
     meta = {u[0]: u for u in uni}
@@ -696,7 +700,7 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     C = pd.DataFrame({t: frames[t]["Close"] for t in ysyms}).reindex(idx).ffill(limit=5)
     V = pd.DataFrame({t: (frames[t]["Volume"] if "Volume" in frames[t] else pd.Series(0.0, index=idx)) for t in ysyms}).reindex(idx).fillna(0.0)
     B = bser.reindex(idx).ffill()
-    F, R = build_features(C, V, B, extra=contrarian)
+    F, R = build_features(C, V, B, extra=True)
     cx = Ctx()
     cx.cfg, cx.C, cx.R, cx.P = cfg, C, R, C.values
     cx.col = {t: i for i, t in enumerate(C.columns)}
@@ -722,11 +726,14 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     if not quiet:
         print("%s: %d securities, %d month-ends, eligible now %d" % (uid, len(ysyms), len(RB), len(FR[EXT[-1]])), flush=True)
     mlinfo, MLS = None, {}
-    use = [m for m in (CMODELS if contrarian else MODELS) if uid in m["uni"] and (models is None or m["id"] in models)]
-    if any(m.get("ml") for m in use):
-        MLS, mlinfo = ml_scores(F, EXT, RB, C, cfg, FR, step, CFEATS if contrarian else None)
-        if not quiet:
-            print("   ML engine %s | walk-forward months scored: %d | mean IC %.3f" % (mlinfo["engine"], len(MLS), np.mean(mlinfo["ic"]) if mlinfo["ic"] else 0), flush=True)
+    use = [m for m in MODELS if uid in m["uni"] and (models is None or m["id"] in models)]
+    MLSETS = {}
+    for tag_, feats_ in (("std", None), ("c", CFEATS)):
+        if any(m.get("ml") and (m.get("mlset") or "std") == tag_ for m in use):
+            MLSETS[tag_] = ml_scores(F, EXT, RB, C, cfg, FR, step, feats_)
+            if not quiet:
+                print("   ML (%s features) engine %s | walk-forward months scored: %d | mean IC %.3f" % (tag_, MLSETS[tag_][1]["engine"], len(MLSETS[tag_][0]), np.mean(MLSETS[tag_][1]["ic"]) if MLSETS[tag_][1]["ic"] else 0), flush=True)
+    members = nifty200_members() if any(m.get("members") == "nifty200" for m in use) and uid == "stocks" else None
     # axis
     n = len(idx)
     axis = list(range(n - 1, RB[0] - 1, -5))[::-1]
@@ -735,8 +742,16 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     prev_models = {x["id"]: x for x in (prev_out or {}).get("models", [])}
     events = []
     for m in use:
+        MLS, mlinfo = MLSETS.get(m.get("mlset") or "std", ({}, None)) if m.get("ml") else ({}, None)
+        FRm, RBm = FR, RB
+        if m.get("members") == "nifty200" and uid == "stocks":
+            FRm = {p: (f[f.index.isin(members)] if members is not None else f.loc[f["tv"].nlargest(200).index]) for p, f in FR.items()}
+        if m.get("months"):
+            RBm = [p for p in RB if idx[p].month in m["months"]]
+            if len(RBm) < 4:
+                continue
         try:
-            res = run_model(m, cx, EXT, RB, FR, MLS)
+            res = run_model(m, cx, EXT, RBm, FRm, MLS)
         except Exception as e:                   # one broken model must not stop the others
             print("   model %s skipped: %s %s" % (m["id"], type(e).__name__, str(e)[:100]), flush=True)
             continue
@@ -765,8 +780,10 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
         # preview: what the model would hold if it rebalanced on the latest bar
         prevw, pscore = None, None
         ml_p = MLS.get(EXT[-1]) if m.get("ml") else None
-        pw, _ = target_weights(m, FR[EXT[-1]], EXT[-1], cx, set(cur), ml_p) if not (m.get("ml") and ml_p is None) else ({}, None)
+        pw, _ = target_weights(m, FRm[EXT[-1]], EXT[-1], cx, set(cur), ml_p) if not (m.get("ml") and ml_p is None) else ({}, None)
         pw = pw or {}
+        if m.get("months") and not (me_now and last.month in m["months"]):
+            pw = dict(cur)                       # this model only trades in its own months: nothing to do today
         changes = []
         for t in sorted(set(cur) | set(pw), key=lambda t: -(pw.get(t, 0) - cur.get(t, 0))):
             a, c_ = cur.get(t, 0.0), pw.get(t, 0.0)
@@ -825,6 +842,20 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     return out
 
 
+def nifty200_members():
+    """Yahoo tickers of today's Nifty 200 (from index_lists/all_index_lists.csv in the repo); None if the file is missing"""
+    for p in ("index_lists/all_index_lists.csv", "../index_lists/all_index_lists.csv"):
+        try:
+            d = pd.read_csv(p, encoding="utf-8-sig")
+            syms = d.loc[d["File"].astype(str).str.lower() == "ind_nifty200list.csv", "Symbol"].astype(str).str.strip().str.upper()
+            if len(syms) >= 150:
+                return {x + ".NS" for x in syms}
+        except Exception:
+            continue
+    print("   Nifty 200 list not found - falling back to the 200 most liquid stocks", flush=True)
+    return None
+
+
 def jsonable(o):
     if isinstance(o, dict):
         return {str(k): jsonable(v) for k, v in o.items()}
@@ -863,10 +894,7 @@ def main(argv=None):
         if us and uid != "global_etf":
             raise SystemExit("the US flag only applies to global_etf")
         default = not flags
-        contrarian = "C" in flags
-        if contrarian and (us or step != 1 or uid not in CU):
-            raise SystemExit("the contrarian set runs monthly on stocks or global_etf only (stocks:C, global_etf:C)")
-        suffix = "".join("__" + f for f in ("C", "US", "Q") if f in flags)
+        suffix = "".join("__" + f for f in ("US", "Q") if f in flags)
         import quant_multi as QM
         multi = uid in QM.SPEC
         if multi and flags:
@@ -896,7 +924,7 @@ def main(argv=None):
         if multi:
             out = jsonable(QM.run_multi(uid, uni, frames, bser, chains, sectors_from_growth() if uid == "multi_in" else None, prev))
         else:
-            out = jsonable(run_universe(uid, uni, frames, bser, sectors_from_growth() if uid == "stocks" else None, prev, step=step, contrarian=contrarian))
+            out = jsonable(run_universe(uid, uni, frames, bser, sectors_from_growth() if uid == "stocks" else None, prev, step=step))
         out["bench_name"] = meta["bench_name"]
         out["univ_filter"] = "US" if us else "ALL"
         if us:
