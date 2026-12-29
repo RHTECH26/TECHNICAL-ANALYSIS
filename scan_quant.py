@@ -842,18 +842,26 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     return out
 
 
-def nifty200_members():
-    """Yahoo tickers of today's Nifty 200 (from index_lists/all_index_lists.csv in the repo); None if the file is missing"""
+def index_members(fname, minn, label):
+    """Yahoo tickers of today's members of an NSE index (from index_lists/all_index_lists.csv in the repo); None if the file or index is missing"""
     for p in ("index_lists/all_index_lists.csv", "../index_lists/all_index_lists.csv"):
         try:
             d = pd.read_csv(p, encoding="utf-8-sig")
-            syms = d.loc[d["File"].astype(str).str.lower() == "ind_nifty200list.csv", "Symbol"].astype(str).str.strip().str.upper()
-            if len(syms) >= 150:
+            syms = d.loc[d["File"].astype(str).str.lower() == fname, "Symbol"].astype(str).str.strip().str.upper()
+            if len(syms) >= minn:
                 return {x + ".NS" for x in syms}
         except Exception:
             continue
-    print("   Nifty 200 list not found - falling back to the 200 most liquid stocks", flush=True)
+    print("   %s list not found" % label, flush=True)
     return None
+
+
+def nifty200_members():
+    """Yahoo tickers of today's Nifty 200; None if missing (callers fall back to the 200 most liquid stocks)"""
+    m = index_members("ind_nifty200list.csv", 150, "Nifty 200")
+    if m is None:
+        print("   falling back to the 200 most liquid stocks", flush=True)
+    return m
 
 
 def jsonable(o):

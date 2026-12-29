@@ -7,7 +7,7 @@ Universes
   multi_us  US-listed equity ETFs + GLD (gold) + IEF (treasuries) + BIL (cash)   (back-test in USD)
 
 Models
-  ms_corsat   Core-Satellite Regime-Switching (your rulebook): 12 deterministic core stocks + 8 LightGBM-LGBMRanker stocks,
+  ms_corsat   Core-Satellite Regime-Switching (your rulebook): 8 deterministic core stocks + 8 LightGBM-LGBMRanker stocks + 4 long-term-loser-reversal stocks,
               4 market regimes, drawdown circuit breaker, gold / debt trend gates, quarterly rotation + daily risk scaling.
   ms_cat      CatBoost Ranker Multi-Asset: CatBoostRanker picks the equity names; equity 25-75%, gold 5-25%, debt 20-50%,
               cash at most 40% - set by a transparent trend / risk score.   (India: 20 Nifty 500 stocks, US: 10 ETFs)
@@ -48,14 +48,14 @@ SPEC = {
 
 MODELS = [
     dict(id="ms_corsat", name="Core-Satellite Multi-Asset (LGBMRanker)", level="Multi-Asset", uni=("multi_in",), ml=True,
-         desc="Your rulebook: 12 deterministic relative-strength core stocks + 8 LightGBM-ranker stocks from the Nifty 500, plus GOLDBEES, GILT5YBEES and LIQUIDCASE. "
+         desc="Your rulebook, adjusted: 8 deterministic relative-strength core stocks + 8 LightGBM-ranker stocks from the Nifty 500 + 4 long-term-loser-reversal stocks (changed only every 6 months), plus GOLDBEES, GILT5YBEES and LIQUIDCASE. "
               "Four market regimes set the equity / gold / debt / cash mix, a drawdown circuit breaker cuts equity to 25%, stocks rotate each quarter-end.",
          rules=["Regime from t-1 close: Strong Bull (portfolio drawdown above -5%, Nifty 500 above 200-day average, 60-day volatility below 14%) 70% equity; Normal / High-Vol 55%; Caution 40%; Hard Defense (drawdown -8% or worse) 25%",
                 "Gold and Debt step down to their floors (5% / 20%) when the ETF is below its 100-day average; the excess goes to LIQUIDCASE (cash max 50%)",
                 "Quarter-end: top 200 liquid Nifty 500 stocks, positive 12-1 month excess return over Nifty 500, relative-strength ratio above its 200-day average",
-                "Core 12: score = 12-1 excess return / 120-day downside deviation, keep holdings inside the top 25, weights 1/Vol60, max 5% each",
-                "ML 8: LGBMRanker (LambdaRank, depth 3, 7 leaves) trained expanding-window, refit every 6 months, 65-day embargo, target = next-quarter excess-return quintile; keep holdings inside the top 18, weights score/Vol60, max 4.5% each",
-                "Max 3 stocks per sector across the 20; mid-quarter regime changes only scale the 20 held weights up or down (no stock swaps)",
+                "Core 8 (40% of the stock budget): score = 12-1 excess return / 120-day downside deviation, keep holdings inside the top 17, weights 1/Vol60, max 5% each",
+                "ML 8: LGBMRanker (LambdaRank, depth 3, 7 leaves) trained expanding-window, refit every 6 months, 65-day embargo, target = next-quarter excess-return quintile; keep holdings inside the top 18, 40% of the stock budget, weights score/Vol60, max 4.5% each",
+                "Loser-reversal 4 (20% of the stock budget): same universe as core and ML (top 200 Nifty 500 by 60-day traded value); changes only at the June and December rotation, nothing in between; lowest 3-year return skipping the latest year, skip anything down more than 35% over the last 12 months, not already in core or ML, equal weight, keep holdings inside the top 6, max 5% each. Max 3 stocks per sector across the 20; mid-quarter regime changes only scale the 20 held weights up or down (no stock swaps)",
                 "Costs 7 bps per side (14 bps round trip); signals at the t-1 close, trades at the t close",
                 "One practical addition to the rulebook: a switch to a MORE aggressive regime must hold for 3 closes in a row (stops whipsaw around the 14% volatility line); a more defensive switch is acted on at once"]),
     dict(id="ms_cat", name="CatBoost Ranker Multi-Asset", level="Multi-Asset", uni=("multi_in", "multi_us"), ml=True,
@@ -71,21 +71,22 @@ MODELS = [
 MODELS += [
     dict(id="ms_corsat_lc", name="Core-Satellite Multi-Asset · Low-Churn", level="Multi-Asset", uni=("multi_in",), ml=True,
          desc="Same rulebook, built for low turnover: the 20 stocks are held fixed between half-yearly rotations, the equity swing is done with ONE index ETF (NIFTYBEES), and the mix is only changed on big moves.",
-         rules=["Stocks: same screens and the same 12 core + 8 LGBMRanker picks, but rotated only every 6 months (June, December) and a holding is kept until it falls out of the top 40 (core) / top 30 (ML); equal weight inside each sleeve",
-                "Between rotations the stocks are NOT re-sized when the regime changes. Up to 45% of NAV sits in stocks; any further equity is held in NIFTYBEES",
-                "Only if the equity target falls below what the stocks already hold are the stocks trimmed pro-rata",
-                "Regime and gate rules are the rulebook's, but they are checked once a week, a trade needs a 10-point move in equity, gold or debt, and a more aggressive change must show on 2 weekly checks in a row (the 8% drawdown breaker still acts at once)",
+         rules=["Stocks: same screens and the same 8 core + 8 LGBMRanker + 4 loser-reversal picks (loser-reversal from the same top-200 pool), but rotated only every 6 months (June, December) and a holding is kept until it falls out of the top 27 (core) / top 30 (ML) / top 12 (loser-reversal); equal weight inside each sleeve",
+                "Between rotations the stocks are NOT re-sized when the regime changes. Up to 40% of NAV sits in stocks; any further equity is held in NIFTYBEES",
+                "Stocks are never trimmed between rotations: if the equity target falls below what they hold, the index ETF goes to zero and equity stays slightly above target until the next rotation",
+                "Regime and gate rules are the rulebook's, but they are checked at month-end only, a trade needs a 10-point move in equity, gold or debt, and a more aggressive change must show on 2 month-end checks in a row (the 8% drawdown breaker still acts at once)",
                 "Positions within 1% of target are left alone; costs 7 bps per side"]),
     dict(id="ms_cat_lc", name="CatBoost Ranker Multi-Asset · Low-Churn", level="Multi-Asset", uni=("multi_in", "multi_us"), ml=True,
          desc="Same CatBoost picks and asset bands, built for low turnover: stocks fixed between half-yearly rotations, equity swing done with one index ETF, mix changed only on big moves.",
          rules=["Stocks: CatBoostRanker picks, rotated every 6 months, a holding is kept until it falls out of the top 2 x N; equal weights",
-                "Up to 45% of NAV in the picked stocks; equity above that is held in the index ETF (NIFTYBEES for India, SPY for US)",
+                "Up to 40% of NAV in the picked stocks; equity above that is held in the index ETF (NIFTYBEES for India, SPY for US)",
                 "Bands unchanged: equity 25-75%, gold 5-25%, debt 20-50%, cash max 40%",
-                "Allocation checked weekly, traded only on a 10-point move in any asset class, a more aggressive change must show on 2 weekly checks in a row; the 8% drawdown breaker acts at once"]),
+                "Allocation checked at month-end, traded only on a 10-point move in any asset class, a more aggressive change must show on 2 month-end checks in a row; the 8% drawdown breaker acts at once"]),
 ]
-LC_STOCK_BUDGET = 0.45     # NAV share held in the picked stocks / ETFs in the low-churn versions
+LC_STOCK_BUDGET = 0.40     # NAV share held in the picked stocks / ETFs in the low-churn versions
 LC_BAND = 10.0             # points a target must move before the low-churn versions trade
 LC_DUST = 0.01
+LC_SLEEVE_TOL = 0.03       # between rotations a sleeve (index / gold / debt) is left alone if within 3 points of target
 
 BANDS = {"ms_corsat": dict(eq=(25, 75), gold=(5, 25), debt=(20, 35), cash=(0, 50)),
          "ms_cat": dict(eq=(25, 75), gold=(5, 25), debt=(20, 50), cash=(0, 40))}
@@ -349,7 +350,7 @@ def run_sim(sim, kind, select, RB, s0, lc=False):
     n, P, idx = sim.n, sim.P, sim.idx
     sp = sim.sp
     cost = sp["cost"]
-    cap_nav = {"ms_corsat": (0.05, 0.045), "ms_cat": (sp["maxw"],)}[kind]
+    cap_nav = {"ms_corsat": (0.05, 0.045, 0.05), "ms_cat": (sp["maxw"],)}[kind]
     ncol = len(sim.allcols)
     cashc, goldc, debtc = (sim.col[sim.sc[r]] for r in ("cash", "gold", "debt"))
     indexc = sim.col[sim.sc["index"]]
@@ -383,9 +384,10 @@ def run_sim(sim, kind, select, RB, s0, lc=False):
         rot = (s in RBs and s >= s0) or not started
         E, G, D, Cs, key, txt = sim.alloc(kind, s, dd)
         if lc and started and not rot:
-            # low-churn: weekly check, 10-point move needed, more aggressive needs 2 weekly checks, drawdown breaker is immediate
+            # low-churn: month-end check, 10-point move needed, more aggressive needs 2 month-end checks, drawdown breaker is immediate
             urgent = dd <= -0.08 and E < last_t[0] - 1e-9
-            if not urgent and (t - t0) % 5 != 0:
+            month_end = t + 1 < n and idx[t + 1].month != idx[t].month
+            if not urgent and not month_end:
                 chg = False
             else:
                 chg = urgent or max(abs(E - last_t[0]), abs(G - last_t[1]), abs(D - last_t[2])) >= LC_BAND
@@ -424,13 +426,13 @@ def run_sim(sim, kind, select, RB, s0, lc=False):
             tw = np.zeros(ncol)
             stock_sum = 0.0
             if lc and not rot:
-                # stocks stay as they are (drifted); trimmed pro-rata only if the equity target fell below what they hold
+                # stocks are never touched between rotations: they stay as they are (drifted).
+                # Equity moves only through the index ETF; if the equity target is below what the stocks already hold,
+                # the index ETF goes to zero and equity stays a little above target until the next rotation.
                 mem = [sim.col[k] for g in groups for k in g["rel"] if curw[sim.col[k]] > 1e-9]
-                ss = float(sum(curw[j] for j in mem))
-                f = (E / 100.0) / ss if ss > E / 100.0 + 0.02 else 1.0
                 for j in mem:
-                    tw[j] = curw[j] * f
-                stock_sum = ss * f
+                    tw[j] = curw[j]
+                stock_sum = float(sum(curw[j] for j in mem))
             else:
                 budget = min(E / 100.0, LC_STOCK_BUDGET) if lc else E / 100.0
                 for g, cp in zip(groups, cap_nav):
@@ -445,10 +447,21 @@ def run_sim(sim, kind, select, RB, s0, lc=False):
             # leave tiny differences alone
             if started:
                 for j in range(ncol):
-                    if j != cashc and curw[j] > 0 and tw[j] > 0 and abs(tw[j] - curw[j]) < dust:
+                    dj = LC_SLEEVE_TOL if (lc and not rot and j in (goldc, debtc, indexc)) else dust
+                    if j != cashc and curw[j] > 0 and tw[j] > 0 and abs(tw[j] - curw[j]) < dj:
                         tw[j] = curw[j]
                 tw[cashc] = max(0.0, 1.0 - (tw.sum() - tw[cashc]))
             tot = tw.sum()
+            if lc and not rot and tot > 1.0 + 1e-9:
+                # between rotations the stocks are never scaled: take the excess from the index ETF first, then gold / debt pro-rata
+                ex = tot - 1.0
+                take = min(ex, tw[indexc]); tw[indexc] -= take; ex -= take
+                if ex > 1e-12:
+                    gd = tw[goldc] + tw[debtc]
+                    if gd > 0:
+                        f_ = max(0.0, 1.0 - ex / gd)
+                        tw[goldc] *= f_; tw[debtc] *= f_
+                tot = tw.sum()
             if tot > 1.0:
                 tw /= tot
             dlt = tw - curw
@@ -515,6 +528,7 @@ def build_selectors(sim, uid, kind, RB, F_in, FR, lc=False, shared=None):
     P = sim.P
     Bv = sim.B.values
     cols = {t: sim.col[t] for t in sim.eqcols}
+    idx_ = sim.idx
     sectors = sim.grp
     capn = sim.capn
     dates = sorted(set(RB) | {n - 1})
@@ -529,7 +543,9 @@ def build_selectors(sim, uid, kind, RB, F_in, FR, lc=False, shared=None):
         vol60 = r.rolling(60, min_periods=50).std() * math.sqrt(ANN)
         Vf = (Ce * F_in["V"]).copy()
         tv20, tv60 = Vf.rolling(20, min_periods=15).mean(), Vf.rolling(60, min_periods=40).mean()
-        A = dict(ex12=ex12, ex6=ex6, rsd=rsd, dsd=dsd, vol60=vol60, tv20=tv20, tv60=tv60)
+        m36 = Ce.shift(252) / Ce.shift(756) - 1          # 3-year return, skipping the latest year (loser-reversal score)
+        m12 = Ce.shift(21) / Ce.shift(252) - 1           # raw 12-1 month return (crash filter)
+        A = dict(ex12=ex12, ex6=ex6, rsd=rsd, dsd=dsd, vol60=vol60, tv20=tv20, tv60=tv60, m36=m36, m12=m12)
 
         def pool(d):
             """top 200 by 60-day turnover that have all features"""
@@ -554,7 +570,7 @@ def build_selectors(sim, uid, kind, RB, F_in, FR, lc=False, shared=None):
             preds = rk.run(dates)
             if shared is not None:
                 shared[kind] = (rk, preds)
-        kc, km = (40, 30) if lc else (25, 18)
+        kc, km, kl = (27, 30, 12) if lc else (17, 18, 6)
 
         def select(s, held):
             ix = pool(s)
@@ -574,11 +590,11 @@ def build_selectors(sim, uid, kind, RB, F_in, FR, lc=False, shared=None):
             rank = {t: i + 1 for i, t in enumerate(score.index)}
             core = []
             for t in held.get("core", []):
-                if t in rank and rank[t] <= kc and can(t) and len(core) < 12:
+                if t in rank and rank[t] <= kc and can(t) and len(core) < 8:
                     core.append(t)
                     take(t)
             for t in score.index:
-                if len(core) >= 12:
+                if len(core) >= 8:
                     break
                 if t not in core and can(t):
                     core.append(t)
@@ -599,16 +615,44 @@ def build_selectors(sim, uid, kind, RB, F_in, FR, lc=False, shared=None):
                         ml.append(t)
                         take(t)
                 pr = cand.reindex(ml).rank(pct=True) + 0.5
+            # loser-reversal sleeve: 3-year losers (skip the latest year) in the Large+Mid cap 250, not already held above
+            used = set(core) | set(ml)
+            tv_ = A["tv60"].iloc[s]
+            pl = list(ix)                      # same universe as core and ML: top 200 Nifty 500 stocks by 60-day traded value
+            m36s, m12s = A["m36"].iloc[s].reindex(pl), A["m12"].iloc[s].reindex(pl)
+            okl = [t for t in pl if np.isfinite(m36s[t]) and np.isfinite(m12s[t]) and m12s[t] > -0.35 and tv_.get(t, 0) > 0 and t not in used]
+            lsc = (-m36s.reindex(okl)).sort_values(ascending=False)
+            lrank = {t: i + 1 for i, t in enumerate(lsc.index)}
+            ltr = []
+            if idx_[s].month not in (6, 12) and held.get("ltr"):
+                # this sleeve changes only at the June / December rotation, in every version: nothing in between
+                ltr = [t for t in held["ltr"] if np.isfinite(A["m36"].iloc[s].get(t, np.nan))][:4]
+                for t in ltr:
+                    take(t)
+            for t in ([] if ltr else held.get("ltr", [])):
+                if t in lrank and lrank[t] <= kl and can(t) and len(ltr) < 4:
+                    ltr.append(t)
+                    take(t)
+            for t in (lsc.index if (idx_[s].month in (6, 12) or not ltr) else []):
+                if len(ltr) >= 4:
+                    break
+                if t not in ltr and can(t):
+                    ltr.append(t)
+                    take(t)
             cw = {t: (1.0 if lc else 1.0 / v60[t]) for t in core}
             ct = sum(cw.values()) or 1.0
-            g1 = dict(rel={t: v / ct for t, v in cw.items()}, share=0.6)
+            g1 = dict(rel={t: v / ct for t, v in cw.items()}, share=0.4)
             if ml:
                 mw = {t: (1.0 if lc else pr[t] / v60[t]) for t in ml}
                 mt = sum(mw.values())
                 g2 = dict(rel={t: v / mt for t, v in mw.items()}, share=0.4)
             else:
                 g2 = dict(rel={}, share=0.4)
-            return [g1, g2], dict(core=core, ml=ml)
+            if ltr:
+                g3 = dict(rel={t: 1.0 / len(ltr) for t in ltr}, share=0.2)
+            else:
+                g3 = dict(rel={}, share=0.2)
+            return [g1, g2, g3], dict(core=core, ml=ml, ltr=ltr)
 
         return select, rk, preds
 
@@ -769,7 +813,7 @@ def run_multi(uid, uni, frames, bser, chains, sectors=None, prev_out=None, quiet
         try:
             groups_p, _ = select(n - 1, dict(res["held"]))
             Ep, Gp, Dp, Cp, _, _ = sim.alloc(kind, n - 1, float(ddser.iloc[-1]) if len(ddser) else 0.0)
-            capn_ = {"ms_corsat": (0.05, 0.045), "ms_cat": (sp["maxw"],)}[kind]
+            capn_ = {"ms_corsat": (0.05, 0.045, 0.05), "ms_cat": (sp["maxw"],)}[kind]
             pw = {}
             bud = min(Ep / 100.0, LC_STOCK_BUDGET) if lc else Ep / 100.0
             for g, cp in zip(groups_p, capn_):
