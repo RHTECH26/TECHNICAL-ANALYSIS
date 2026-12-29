@@ -2,7 +2,7 @@
 """
 QUANT PORTFOLIO builder  ->  data/quant_<universe>.json   (+ data/quant_log_<universe>.json = change log)
 
-Universes : stocks (Indian stocks, 20-stock portfolio) | india_etf (15 ETFs) | global_etf (15 ETFs)
+Universes : stocks (Indian stocks, 20-stock portfolio) | india_etf (15 ETFs) | global_etf (15 ETFs) | multi_in / multi_us (multi-asset, see quant_multi.py)
 Usage     : python scan_quant.py stocks        or   python scan_quant.py india_etf global_etf
 
 What it does (follows the "Quant Portfolio Construction Guide"):
@@ -42,7 +42,7 @@ CFG = {
 }
 BUFFER = 1.5        # a holding is kept while it still ranks inside the top 1.5 x N  (cuts turnover)
 MIN_TRADE = 0.01    # rebalance band: adjustments smaller than 1% of the portfolio are skipped
-ALL = ("stocks", "india_etf", "global_etf")
+ALL = ("stocks", "india_etf", "global_etf")      # (multi_in / multi_us live in quant_multi.py)
 ETF = ("india_etf", "global_etf")
 
 # id, name, level, universes, scorer, weighting, flags, short description, rules
@@ -786,8 +786,16 @@ def main(argv=None):
             raise SystemExit("the US flag only applies to global_etf")
         default = not flags
         suffix = "".join("__" + f for f in ("US", "Q") if f in flags)
-        meta = B.UNIVERSES[uid]
-        uni = B.build_universe(uid)
+        import quant_multi as QM
+        multi = uid in QM.SPEC
+        if multi and flags:
+            raise SystemExit("the multi-asset universes have no variants (they rebalance quarterly by design)")
+        if multi:
+            msp, uni, chains = QM.universe(uid)
+            meta = dict(label=msp["label"], bench=msp["bench"], bench_name=msp["bench_name"])
+        else:
+            meta = B.UNIVERSES[uid]
+            uni = B.build_universe(uid)
         if us:
             uni = [u for u in uni if "." not in u[0] and not str(u[0]).startswith("^")]      # drops London / Tokyo / Xetra ... listings
         print("\n===== QUANT PORTFOLIO: %s%s (%d securities) =====" % (meta["label"], (" [" + ":".join(flags) + "]") if flags else "", len(uni)), flush=True)
@@ -804,7 +812,10 @@ def main(argv=None):
                 prev = json.load(open(path))
             except Exception:
                 pass
-        out = jsonable(run_universe(uid, uni, frames, bser, sectors_from_growth() if uid == "stocks" else None, prev, step=step))
+        if multi:
+            out = jsonable(QM.run_multi(uid, uni, frames, bser, chains, sectors_from_growth() if uid == "multi_in" else None, prev))
+        else:
+            out = jsonable(run_universe(uid, uni, frames, bser, sectors_from_growth() if uid == "stocks" else None, prev, step=step))
         out["bench_name"] = meta["bench_name"]
         out["univ_filter"] = "US" if us else "ALL"
         if us:

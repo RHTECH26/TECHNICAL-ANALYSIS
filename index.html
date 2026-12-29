@@ -1125,6 +1125,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
         <div class="al-card"><h5>Drawdown from peak</h5><div id="qp-dd" style="position:relative;"></div></div>
         <div class="al-card"><h5>Calendar-year returns <span class="al-sub">model vs benchmark</span></h5><div id="qp-yr" style="position:relative;"></div></div>
       </div>
+      <div class="al-card" id="qp-alloc" hidden></div>
       <div class="al-card" id="qp-mlbox" hidden></div>
       <div class="al-card" style="margin-top:14px;">
         <h5>All models for this universe <span class="al-sub">click a name to open it · same assumptions for every model</span></h5>
@@ -6767,18 +6768,19 @@ nav.tabs button{flex:0 0 auto;}
   function f2(v){ return ok(v) ? Number(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}) : '–'; }
   function sg(v, u){ return ok(v) ? (v > 0 ? '+' : '') + f1(v) + (u || '') : '–'; }
   function pc(v){ return ok(v) ? f1(v) + '%' : '–'; }
-  var UNI = [{k:'stocks', l:'Indian Stocks · 20'}, {k:'india_etf', l:'Indian ETFs · 15'}, {k:'global_etf', l:'Global ETFs · 15'}];
-  var LEVELS = ['Easy', 'Intermediate', 'Advanced', 'Machine Learning'];
+  var UNI = [{k:'stocks', l:'Indian Stocks · 20'}, {k:'india_etf', l:'Indian ETFs · 15'}, {k:'global_etf', l:'Global ETFs · 15'}, {k:'multi_in', l:'Multi-Asset India · Nifty 500 + Gold + Debt'}, {k:'multi_us', l:'Multi-Asset US ETFs'}];
+  var LEVELS = ['Easy', 'Intermediate', 'Advanced', 'Machine Learning', 'Multi-Asset'];
+  function isMulti(u){ return u === 'multi_in' || u === 'multi_us'; }
   var PAL = ['#2563eb', '#d97706', '#059669', '#7c3aed', '#db2777'];
   var S = {uid:'stocks', vf:'M', vu:'ALL', id:null, D:{}, A:{}, ovl:[], rng:'all', log:false, txN:200, q:'', act:'ALL', sk:'cagr', sd:-1, started:false};
   var RNG = {all:null, '10Y':520, '5Y':260, '3Y':156, '1Y':52};
 
   // one data file per variant: main (monthly, all ETFs), __Q (quarterly), __US (US-listed ETFs only), __US__Q
-  function dk(uid){ return uid + (uid === 'global_etf' && S.vu === 'US' ? '__US' : '') + (S.vf === 'Q' ? '__Q' : ''); }
-  function isMain(){ return S.vf === 'M' && !(S.uid === 'global_etf' && S.vu === 'US'); }
+  function dk(uid){ if(isMulti(uid)) return uid; return uid + (uid === 'global_etf' && S.vu === 'US' ? '__US' : '') + (S.vf === 'Q' ? '__Q' : ''); }
+  function isMain(){ if(isMulti(S.uid)) return true; return S.vf === 'M' && !(S.uid === 'global_etf' && S.vu === 'US'); }
   function cur(){ var D = S.D[dk(S.uid)]; return D ? D.models.filter(function(m){ return m.id === S.id; })[0] : null; }
   function money(v, D){ if(!ok(v)) return '–'; var s = D.currency === 'INR' ? '₹' : '$'; return (v < 0 ? '-' : '') + s + Math.abs(Math.round(v)).toLocaleString(D.currency === 'INR' ? 'en-IN' : 'en-US'); }
-  function tag(m){ var t = ''; if(m.ml) t += '<span class="qp-ml">ML</span>'; if(m.uni.length === 1) t += '<span class="qp-only">' + (m.uni[0] === 'stocks' ? 'stocks only' : '') + '</span>'; else if(m.uni.indexOf('stocks') < 0) t += '<span class="qp-only">ETF only</span>'; return t; }
+  function tag(m){ var t = ''; if(m.ml) t += '<span class="qp-ml">ML</span>'; if(m.level === 'Multi-Asset') return t + '<span class="qp-only">multi-asset</span>'; if(m.uni.length === 1) t += '<span class="qp-only">' + (m.uni[0] === 'stocks' ? 'stocks only' : '') + '</span>'; else if(m.uni.indexOf('stocks') < 0) t += '<span class="qp-only">ETF only</span>'; return t; }
 
   // ---------- generic line chart ----------
   function lineChart(el, dates, series, o){
@@ -6837,11 +6839,12 @@ nav.tabs button{flex:0 0 auto;}
   // ---------- render ----------
   function render(){
     var D = S.D[dk(S.uid)];
+    if(isMulti(S.uid)) $('qp-var').innerHTML = '<span class="al-note">Multi-asset models rotate stocks at each quarter-end and check the asset mix every day. Cash, gold and debt are real ETFs in the back-test.</span>'; else
     $('qp-var').innerHTML = '<span class="ps-lab">Rebalance</span>' + [['M', 'Monthly'], ['Q', 'Quarterly']].map(function(x){ return '<button type="button" class="echip" data-vf="' + x[0] + '" aria-pressed="' + (S.vf === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>'; }).join('') +
       (S.uid === 'global_etf' ? '<span class="ps-lab" style="margin-left:14px;">ETFs</span>' + [['ALL', 'All global ETFs'], ['US', 'US-listed only']].map(function(x){ return '<button type="button" class="echip" data-vu="' + x[0] + '" aria-pressed="' + (S.vu === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>'; }).join('') : '') +
       '<span class="al-note" style="margin-left:10px;">Each choice is a separate full back-test, so you can compare them.</span>';
     $('qp-uni').innerHTML = UNI.map(function(u){ var al = S.A[u.k]; var nn = al ? al.recent.length : 0; return '<button type="button" class="echip" data-u="' + u.k + '" aria-pressed="' + (S.uid === u.k ? 'true' : 'false') + '">' + u.l + (nn ? '<span class="qp-dot">' + nn + '</span>' : '') + '</button>'; }).join('');
-    if(!D){ $('qp-msg').hidden = false; $('qp-msg').textContent = D === null ? 'No data yet for this choice - run the "Update quant portfolio" workflow in GitHub → Actions (it builds the monthly, quarterly and US-only versions).' : 'Loading…'; $('qp-body').hidden = true; $('qp-asof').textContent = ''; return; }
+    if(!D){ $('qp-msg').hidden = false; $('qp-msg').textContent = D === null ? 'No data yet for this choice - run the "Update quant portfolio" workflow in GitHub → Actions (it builds the monthly, quarterly, US-only and multi-asset versions).' : 'Loading…'; $('qp-body').hidden = true; $('qp-asof').textContent = ''; return; }
     $('qp-msg').hidden = true; $('qp-body').hidden = false;
     $('qp-asof').textContent = ' · prices to ' + D.asof + ' · updated ' + D.updated;
     if(!cur()) S.id = D.models[0].id;
@@ -6849,12 +6852,12 @@ nav.tabs button{flex:0 0 auto;}
     var sel = '';
     LEVELS.forEach(function(lv){
       var ms = D.models.filter(function(x){ return x.level === lv; });
-      if(ms.length) sel += '<optgroup label="' + lv + '">' + ms.map(function(x){ return '<option value="' + x.id + '"' + (x.id === S.id ? ' selected' : '') + '>' + esc(x.name) + (x.uni.length < 3 ? (x.uni.indexOf('stocks') < 0 ? '  [ETF only]' : '  [stocks only]') : '') + '</option>'; }).join('') + '</optgroup>';
+      if(ms.length) sel += '<optgroup label="' + lv + '">' + ms.map(function(x){ return '<option value="' + x.id + '"' + (x.id === S.id ? ' selected' : '') + '>' + esc(x.name) + (x.level === 'Multi-Asset' ? '' : (x.uni.length < 3 ? (x.uni.indexOf('stocks') < 0 ? '  [ETF only]' : '  [stocks only]') : '')) + '</option>'; }).join('') + '</optgroup>';
     });
     $('qp-model').innerHTML = sel;
     $('qp-lvl').textContent = m.level + ' · ' + m.stats.years + ' yrs tested · since ' + m.start;
     S.ovl = S.ovl.filter(function(i){ return i !== S.id && D.models.some(function(x){ return x.id === i; }); }).slice(0, 3);
-    alertBox(D, m); kpi(D, m); charts(D, m); mlBox(m); board(D); holdings(D, m); statsTab(D, m); logTab(D, m); txTab(D, m);
+    alertBox(D, m); kpi(D, m); charts(D, m); allocBox(D, m); mlBox(m); board(D); holdings(D, m); statsTab(D, m); logTab(D, m); txTab(D, m);
   }
 
   function alertBox(D, m){
@@ -6915,11 +6918,41 @@ nav.tabs button{flex:0 0 auto;}
     $('qp-yr').innerHTML = s;
   }
 
+  function allocBox(D, m){
+    var b = $('qp-alloc');
+    if(!m.extra || m.extra.kind !== 'multi'){ b.hidden = true; return; }
+    var x = m.extra, cl = ['#2563eb', '#d97706', '#059669', '#9ca3af'];
+    b.hidden = false;
+    var rows = x.labels.map(function(l, i){
+      var bd = x.bands[i];
+      return '<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + cl[i] + ';margin-right:6px"></i>' + l + '</td><td><b>' + f1(x.now[i]) + '%</b></td><td>' + f1(x.avg[i]) + '%</td><td>' + f1(x.lo[i]) + '% – ' + f1(x.hi[i]) + '%</td><td>' + bd[0] + '% – ' + bd[1] + '%</td></tr>';
+    }).join('');
+    var n = m.alloc.length, W = 900, H = 170, L = 40, R = 8, T = 8, Bm = 22, dates = D.dates.slice(m.i0, m.i0 + n);
+    var X = function(i){ return L + (W - L - R) * (n <= 1 ? 0 : i / (n - 1)); }, Y = function(v){ return T + (H - T - Bm) * (1 - v / 100); };
+    var order = [3, 2, 1, 0], svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto">';
+    [0, 25, 50, 75, 100].forEach(function(g){ svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (Y(g) + 4) + '" text-anchor="end" font-size="10" fill="var(--muted)">' + g + '</text>'; });
+    var cum = new Array(n).fill(0), tops = [];
+    order.forEach(function(ci){
+      var up = [], lo = [];
+      for(var i = 0; i < n; i++){ var v = m.alloc[i] && m.alloc[i][ci] != null ? m.alloc[i][ci] : 0; lo.push(cum[i]); cum[i] += v; up.push(cum[i]); }
+      var d = 'M' + X(0).toFixed(1) + ' ' + Y(up[0]).toFixed(1);
+      for(var i = 1; i < n; i++) d += 'L' + X(i).toFixed(1) + ' ' + Y(up[i]).toFixed(1);
+      for(var i = n - 1; i >= 0; i--) d += 'L' + X(i).toFixed(1) + ' ' + Y(lo[i]).toFixed(1);
+      svg += '<path d="' + d + 'Z" fill="' + cl[ci] + '" opacity=".85"/>';
+    });
+    var lastY = '';
+    for(var i = 0; i < n; i++){ var yr = (dates[i] || '').slice(0, 4); if(yr !== lastY){ lastY = yr; if(i === 0 || i > 8) svg += '<text x="' + X(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="var(--muted)">' + yr + '</text>'; } }
+    svg += '</svg>';
+    b.innerHTML = '<h5>Asset allocation <span class="al-sub">' + esc(x.regime) + ' · today</span></h5>' +
+      '<table class="mp-table al-table"><tr><th>Asset class</th><th>Today</th><th>Average</th><th>Range seen</th><th>Guardrail</th></tr>' + rows + '</table>' +
+      '<div class="al-note" style="margin-top:8px;">Share of the portfolio in each asset class over the back-test (equity = the stocks / ETFs picked by the ranker; gold, debt and cash are ETFs).</div>' + svg;
+  }
+
   function mlBox(m){
     var b = $('qp-mlbox');
     if(!m.mlinfo){ b.hidden = true; return; }
     var i = m.mlinfo, mxv = Math.max.apply(null, Object.keys(i.imp || {}).map(function(k){ return i.imp[k]; }).concat([1]));
-    var names = {m1:'1-month return', m3:'3-month return', m6_1:'6-1 month momentum', m12_1:'12-1 month momentum', vol3:'3-month volatility', vol12:'12-month volatility', beta:'Beta vs benchmark', dd:'Distance from 52-week high', d200:'Distance from 200-day average', rv:'Return / volatility', vchg:'Volume trend'};
+    var names = {m1:'1-month return', m3:'3-month return', m6_1:'6-1 month momentum', m12_1:'12-1 month momentum', vol3:'3-month volatility', vol12:'12-month volatility', beta:'Beta vs benchmark', dd:'Distance from 52-week high', d200:'Distance from 200-day average', rv:'Return / volatility', vchg:'Volume trend', ex12:'12-1 month return vs Nifty 500', ex6:'6-1 month return vs Nifty 500', rsd:'Relative strength vs its 200-day average', dsd:'120-day downside volatility', vol60:'60-day volatility', tv20:'20-day traded value'};
     b.hidden = false;
     b.innerHTML = '<h5>Machine-learning diagnostics <span class="al-sub">' + esc(i.engine) + ' · walk-forward (never trained on data from the future)</span></h5>' +
       '<div class="bwl-stats"><div class="mtile"><div class="k">Information coefficient</div><div class="v" style="font-size:20px;">' + (ok(i.ic) ? i.ic : '–') + '</div><div class="d">rank-correlation of prediction vs next month (above 0.03 is useful)</div></div>' +
