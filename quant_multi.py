@@ -74,14 +74,14 @@ MODELS += [
          rules=["Stocks: same screens and the same 8 core + 8 LGBMRanker + 4 loser-reversal picks (loser-reversal from the same top-200 pool), but rotated only every 6 months (June, December) and a holding is kept until it falls out of the top 27 (core) / top 30 (ML) / top 12 (loser-reversal); equal weight inside each sleeve",
                 "Between rotations the stocks are NOT re-sized when the regime changes. Up to 40% of NAV sits in stocks; any further equity is held in NIFTYBEES",
                 "Stocks are never trimmed between rotations: if the equity target falls below what they hold, the index ETF goes to zero and equity stays slightly above target until the next rotation",
-                "Regime and gate rules are the rulebook's, but they are checked at month-end only, a trade needs a 10-point move in equity, gold or debt, and a more aggressive change must show on 2 month-end checks in a row (the 8% drawdown breaker still acts at once)",
+                "Regime and gate rules are the rulebook's, but they are the asset mix is reset only at the June / December rotation (same dates as the stocks); the -8% drawdown breaker is the only exception and cuts equity at once (the 8% drawdown breaker still acts at once)",
                 "Positions within 1% of target are left alone; costs 7 bps per side"]),
     dict(id="ms_cat_lc", name="CatBoost Ranker Multi-Asset · Low-Churn", level="Multi-Asset", uni=("multi_in", "multi_us"), ml=True,
          desc="Same CatBoost picks and asset bands, built for low turnover: stocks fixed between half-yearly rotations, equity swing done with one index ETF, mix changed only on big moves.",
          rules=["Stocks: CatBoostRanker picks, rotated every 6 months, a holding is kept until it falls out of the top 2 x N; equal weights",
                 "Up to 40% of NAV in the picked stocks; equity above that is held in the index ETF (NIFTYBEES for India, SPY for US)",
                 "Bands unchanged: equity 25-75%, gold 5-25%, debt 20-50%, cash max 40%",
-                "Allocation checked at month-end, traded only on a 10-point move in any asset class, a more aggressive change must show on 2 month-end checks in a row; the 8% drawdown breaker acts at once"]),
+                "Asset mix (equity / gold / debt / cash) reset only at the June / December rotation; the 8% drawdown breaker is the only exception; the 8% drawdown breaker acts at once"]),
 ]
 LC_STOCK_BUDGET = 0.40     # NAV share held in the picked stocks / ETFs in the low-churn versions
 LC_BAND = 10.0             # points a target must move before the low-churn versions trade
@@ -384,18 +384,10 @@ def run_sim(sim, kind, select, RB, s0, lc=False):
         rot = (s in RBs and s >= s0) or not started
         E, G, D, Cs, key, txt = sim.alloc(kind, s, dd)
         if lc and started and not rot:
-            # low-churn: month-end check, 10-point move needed, more aggressive needs 2 month-end checks, drawdown breaker is immediate
+            # low-churn: mix reset only at the rotation, drawdown breaker is immediate
             urgent = dd <= -0.08 and E < last_t[0] - 1e-9
-            month_end = t + 1 < n and idx[t + 1].month != idx[t].month
-            if not urgent and not month_end:
-                chg = False
-            else:
-                chg = urgent or max(abs(E - last_t[0]), abs(G - last_t[1]), abs(D - last_t[2])) >= LC_BAND
-                if chg and not urgent and E > last_t[0] + 1e-9:
-                    pend_n += 1
-                    chg = pend_n >= 2
-                elif not chg:
-                    pend_n = 0
+            # asset mix changes only at the June / December rotation; the -8% drawdown breaker is the single exception
+            chg = bool(urgent)
         elif kind == "ms_cat" and last_key is not None and not rot:
             chg = max(abs(a - b_) for a, b_ in zip(key, last_key)) >= 5.0
         else:
