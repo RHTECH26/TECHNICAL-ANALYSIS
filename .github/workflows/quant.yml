@@ -19,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # plain name = main file with alerts and change log; ':Q' = quarterly; ':US' = US-listed ETFs only; multi_in / multi_us = multi-asset models; ':C' = contrarian models
-        job: [stocks, india_etf, global_etf, "stocks:Q", "india_etf:Q", "global_etf:Q", "global_etf:US", "global_etf:US:Q", multi_in, multi_us, "stocks:C", "global_etf:C"]
+        # plain name = main file with alerts and change log; ':Q' = quarterly; ':US' = US-listed ETFs only; multi_in / multi_us = multi-asset models
+        job: [stocks, india_etf, global_etf, "stocks:Q", "india_etf:Q", "global_etf:Q", "global_etf:US", "global_etf:US:Q", multi_in, multi_us]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
