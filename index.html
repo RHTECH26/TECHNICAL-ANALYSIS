@@ -6945,7 +6945,7 @@ nav.tabs button{flex:0 0 auto;}
     svg += '</svg>';
     b.innerHTML = '<h5>Asset allocation <span class="al-sub">' + esc(x.regime) + ' · today</span></h5>' +
       '<table class="mp-table al-table"><tr><th>Asset class</th><th>Today</th><th>Average</th><th>Range seen</th><th>Guardrail</th></tr>' + rows + '</table>' +
-      '<div class="al-note" style="margin-top:8px;">Share of the portfolio in each asset class over the back-test (equity = the stocks / ETFs picked by the ranker; gold, debt and cash are ETFs).</div>' + svg;
+      '<div class="al-note" style="margin-top:8px;">Share of the portfolio in each asset class over the back-test (equity = the stocks / ETFs picked by the ranker plus, in the Low-Churn versions, one index ETF; gold, debt and cash are ETFs). Between trades the mix can drift a little outside the guardrail.' + (x.turn_split && x.turn_split.rotation != null ? ' <b>Where the turnover comes from:</b> ' + x.turn_split.rotation + '% stock rotation, ' + x.turn_split.regime + '% asset-mix / regime changes.' : '') + '</div>' + svg;
   }
 
   function mlBox(m){

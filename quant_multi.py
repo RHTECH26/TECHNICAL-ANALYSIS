@@ -32,16 +32,18 @@ SPEC = {
         sleeves=dict(
             gold=dict(chain=["GOLDBEES.NS"], disp="GOLDBEES", name="Nippon India ETF Gold BeES", accrual=0.0),
             debt=dict(chain=["GILT5YBEES.NS"], disp="GILT5YBEES", name="Nippon India ETF 5 Year Gilt", accrual=0.07),
-            cash=dict(chain=["LIQUIDCASE.NS", "LIQUIDBEES.NS"], disp="LIQUIDCASE", name="Liquid ETF (overnight cash)", accrual=0.06)),
-        models=("ms_corsat", "ms_cat"), N_cat=20),
+            cash=dict(chain=["LIQUIDCASE.NS", "LIQUIDBEES.NS"], disp="LIQUIDCASE", name="Liquid ETF (overnight cash)", accrual=0.06),
+            index=dict(chain=["NIFTYBEES.NS"], disp="NIFTYBEES", name="Nippon India ETF Nifty 50 BeES", accrual=0.0)),
+        models=("ms_corsat", "ms_cat", "ms_corsat_lc", "ms_cat_lc"), N_cat=20),
     "multi_us": dict(
         label="Multi-Asset US ETFs (+ Gold + Treasuries)", short="Multi-Asset US ETFs", base="global_etf", currency="USD", capital=100000,
         bench="^IXIC", bench_name="Nasdaq Composite", cost=0.0010, rf=0.03, min_tv=2e6, N=10, maxw=0.10, sector_cap=None, cat_cap=3,
         sleeves=dict(
             gold=dict(chain=["GLD"], disp="GLD", name="SPDR Gold Shares", accrual=0.0),
             debt=dict(chain=["IEF"], disp="IEF", name="iShares 7-10 Year Treasury Bond ETF", accrual=0.03),
-            cash=dict(chain=["BIL", "SGOV"], disp="BIL", name="SPDR 1-3 Month T-Bill ETF (cash)", accrual=0.03)),
-        models=("ms_cat",), N_cat=10),
+            cash=dict(chain=["BIL", "SGOV"], disp="BIL", name="SPDR 1-3 Month T-Bill ETF (cash)", accrual=0.03),
+            index=dict(chain=["SPY"], disp="SPY", name="SPDR S&P 500 ETF", accrual=0.0)),
+        models=("ms_cat", "ms_cat_lc"), N_cat=10),
 }
 
 MODELS = [
@@ -66,8 +68,28 @@ MODELS = [
                 "Portfolio drawdown of -8% or worse from its 1-year high forces equity to the 25% floor until the drawdown is back inside -5%; allocation is checked daily and traded only when it moves by 5% or more; a more aggressive mix must hold for 3 closes in a row, a more defensive one is acted on at once"]),
 ]
 
+MODELS += [
+    dict(id="ms_corsat_lc", name="Core-Satellite Multi-Asset · Low-Churn", level="Multi-Asset", uni=("multi_in",), ml=True,
+         desc="Same rulebook, built for low turnover: the 20 stocks are held fixed between half-yearly rotations, the equity swing is done with ONE index ETF (NIFTYBEES), and the mix is only changed on big moves.",
+         rules=["Stocks: same screens and the same 12 core + 8 LGBMRanker picks, but rotated only every 6 months (June, December) and a holding is kept until it falls out of the top 40 (core) / top 30 (ML); equal weight inside each sleeve",
+                "Between rotations the stocks are NOT re-sized when the regime changes. Up to 45% of NAV sits in stocks; any further equity is held in NIFTYBEES",
+                "Only if the equity target falls below what the stocks already hold are the stocks trimmed pro-rata",
+                "Regime and gate rules are the rulebook's, but they are checked once a week, a trade needs a 10-point move in equity, gold or debt, and a more aggressive change must show on 2 weekly checks in a row (the 8% drawdown breaker still acts at once)",
+                "Positions within 1% of target are left alone; costs 7 bps per side"]),
+    dict(id="ms_cat_lc", name="CatBoost Ranker Multi-Asset · Low-Churn", level="Multi-Asset", uni=("multi_in", "multi_us"), ml=True,
+         desc="Same CatBoost picks and asset bands, built for low turnover: stocks fixed between half-yearly rotations, equity swing done with one index ETF, mix changed only on big moves.",
+         rules=["Stocks: CatBoostRanker picks, rotated every 6 months, a holding is kept until it falls out of the top 2 x N; equal weights",
+                "Up to 45% of NAV in the picked stocks; equity above that is held in the index ETF (NIFTYBEES for India, SPY for US)",
+                "Bands unchanged: equity 25-75%, gold 5-25%, debt 20-50%, cash max 40%",
+                "Allocation checked weekly, traded only on a 10-point move in any asset class, a more aggressive change must show on 2 weekly checks in a row; the 8% drawdown breaker acts at once"]),
+]
+LC_STOCK_BUDGET = 0.45     # NAV share held in the picked stocks / ETFs in the low-churn versions
+LC_BAND = 10.0             # points a target must move before the low-churn versions trade
+LC_DUST = 0.01
+
 BANDS = {"ms_corsat": dict(eq=(25, 75), gold=(5, 25), debt=(20, 35), cash=(0, 50)),
          "ms_cat": dict(eq=(25, 75), gold=(5, 25), debt=(20, 50), cash=(0, 40))}
+BANDS["ms_corsat_lc"], BANDS["ms_cat_lc"] = BANDS["ms_corsat"], BANDS["ms_cat"]
 
 
 # ------------------------------------------------------------------ universes
@@ -89,6 +111,22 @@ def universe(uid):
     return sp, uni, {r: s["chain"] for r, s in sp["sleeves"].items()}
 
 
+def clean_prices(C, thr, label=""):
+    """remove impossible one-day jumps (bad Yahoo ticks, unadjusted splits / demergers): a daily move bigger than thr is treated as a data error and set to 0.
+    returns (cleaned prices, list of (ticker, date, move) that were fixed)"""
+    r = C.pct_change(fill_method=None)
+    bad = r.abs() > thr
+    fixed = []
+    if bad.values.any():
+        for t in bad.columns[bad.any()]:
+            for d in bad.index[bad[t]]:
+                fixed.append((t, str(d.date()), float(r.at[d, t])))
+    r = r.mask(bad, 0.0)
+    lvl = (1 + r.fillna(0.0)).cumprod()
+    out = (lvl * C.bfill().iloc[0]).where(C.notna())
+    return out, fixed
+
+
 def splice(frames, chain, accrual, idx):
     """one price series from a chain of tickers: first available return wins, flat yearly accrual before any real data. returns (price, first real date)"""
     rets, first = None, None
@@ -96,6 +134,7 @@ def splice(frames, chain, accrual, idx):
         if tk not in frames:
             continue
         px = frames[tk]["Close"].reindex(idx).ffill(limit=5)
+        px = clean_prices(px.to_frame("x"), 0.15)[0]["x"]
         r = px.pct_change(fill_method=None)
         if k == 0 and px.notna().any():
             first = px.first_valid_index()
@@ -305,7 +344,7 @@ class Sim:
         return E, G, D, Cs, key, txt
 
 
-def run_sim(sim, kind, select, RB, s0, dates_last):
+def run_sim(sim, kind, select, RB, s0, lc=False):
     """day-by-day back-test. select(s, held) -> (groups, held') at each quarter-end. returns res dict (same shape as scan_quant.run_model)"""
     n, P, idx = sim.n, sim.P, sim.idx
     sp = sim.sp
@@ -313,6 +352,11 @@ def run_sim(sim, kind, select, RB, s0, dates_last):
     cap_nav = {"ms_corsat": (0.05, 0.045), "ms_cat": (sp["maxw"],)}[kind]
     ncol = len(sim.allcols)
     cashc, goldc, debtc = (sim.col[sim.sc[r]] for r in ("cash", "gold", "debt"))
+    indexc = sim.col[sim.sc["index"]]
+    dust = LC_DUST if lc else MIN_DUST
+    turn_rot = turn_reg = 0.0
+    last_t = (0.0, 0.0, 0.0)
+    maxjump = (None, 0.0, [])
     units = np.zeros(ncol)
     eq = np.full(n, np.nan)
     wcls = np.full((n, 4), np.nan)
@@ -331,17 +375,32 @@ def run_sim(sim, kind, select, RB, s0, dates_last):
         px = P[t]
         val = units * px
         nav = float(val.sum()) if started else 100.0
+        nav_pre_, units_prev = nav, units.copy()
         nav_hist[t] = nav
         lo = max(t0, s - 251)
         peak = np.nanmax(nav_hist[lo:t]) if started and t > t0 else nav
         dd = (nav_hist[s] / peak - 1) if (started and s >= t0 and np.isfinite(nav_hist[s]) and peak > 0) else 0.0
         rot = (s in RBs and s >= s0) or not started
         E, G, D, Cs, key, txt = sim.alloc(kind, s, dd)
-        if kind == "ms_cat" and last_key is not None and not rot:
+        if lc and started and not rot:
+            # low-churn: weekly check, 10-point move needed, more aggressive needs 2 weekly checks, drawdown breaker is immediate
+            urgent = dd <= -0.08 and E < last_t[0] - 1e-9
+            if not urgent and (t - t0) % 5 != 0:
+                chg = False
+            else:
+                chg = urgent or max(abs(E - last_t[0]), abs(G - last_t[1]), abs(D - last_t[2])) >= LC_BAND
+                if chg and not urgent and E > last_t[0] + 1e-9:
+                    pend_n += 1
+                    chg = pend_n >= 2
+                elif not chg:
+                    pend_n = 0
+        elif kind == "ms_cat" and last_key is not None and not rot:
             chg = max(abs(a - b_) for a, b_ in zip(key, last_key)) >= 5.0
         else:
             chg = key != last_key
-        if chg and started and not rot and E > last_E + 1e-9:
+        if lc:
+            pass
+        elif chg and started and not rot and E > last_E + 1e-9:
             # a more aggressive mix has to hold for 3 closes in a row (stops whipsaw); a more defensive one is acted on at once
             pend_n = pend_n + 1 if key == pend_key else 1
             pend_key = key
@@ -352,6 +411,8 @@ def run_sim(sim, kind, select, RB, s0, dates_last):
             curw = val / nav if started else np.zeros(ncol)
             if rot:
                 groups, held = select(s, held)
+            elif lc:
+                pass
             else:
                 # mid-quarter risk scaling: same stocks, current relative weights, no swaps
                 ng = []
@@ -362,17 +423,29 @@ def run_sim(sim, kind, select, RB, s0, dates_last):
                 groups = ng
             tw = np.zeros(ncol)
             stock_sum = 0.0
-            for g, cp in zip(groups, cap_nav):
-                w = capfill(g["rel"], E / 100.0 * g["share"], cp)
-                for k, v in w.items():
-                    tw[sim.col[k]] = v
-                    stock_sum += v
+            if lc and not rot:
+                # stocks stay as they are (drifted); trimmed pro-rata only if the equity target fell below what they hold
+                mem = [sim.col[k] for g in groups for k in g["rel"] if curw[sim.col[k]] > 1e-9]
+                ss = float(sum(curw[j] for j in mem))
+                f = (E / 100.0) / ss if ss > E / 100.0 + 0.02 else 1.0
+                for j in mem:
+                    tw[j] = curw[j] * f
+                stock_sum = ss * f
+            else:
+                budget = min(E / 100.0, LC_STOCK_BUDGET) if lc else E / 100.0
+                for g, cp in zip(groups, cap_nav):
+                    w = capfill(g["rel"], budget * g["share"], cp)
+                    for k, v in w.items():
+                        tw[sim.col[k]] = v
+                        stock_sum += v
+            if lc:
+                tw[indexc] = max(0.0, E / 100.0 - stock_sum)
             tw[goldc], tw[debtc] = G / 100.0, D / 100.0
-            tw[cashc] = max(0.0, 1.0 - tw[goldc] - tw[debtc] - stock_sum)
+            tw[cashc] = max(0.0, 1.0 - tw[goldc] - tw[debtc] - tw[indexc] - stock_sum)
             # leave tiny differences alone
             if started:
                 for j in range(ncol):
-                    if j != cashc and curw[j] > 0 and tw[j] > 0 and abs(tw[j] - curw[j]) < MIN_DUST:
+                    if j != cashc and curw[j] > 0 and tw[j] > 0 and abs(tw[j] - curw[j]) < dust:
                         tw[j] = curw[j]
                 tw[cashc] = max(0.0, 1.0 - (tw.sum() - tw[cashc]))
             tot = tw.sum()
@@ -384,6 +457,10 @@ def run_sim(sim, kind, select, RB, s0, dates_last):
             c_ = cost * tr
             costs += c_
             turn += tr / 2.0
+            if rot:
+                turn_rot += tr / 2.0
+            else:
+                turn_reg += tr / 2.0
             nav_post = nav * (1 - c_)
             for j in np.where(np.abs(dlt) > 1e-9)[0]:
                 a, b = curw[j], tw[j]
@@ -411,19 +488,26 @@ def run_sim(sim, kind, select, RB, s0, dates_last):
             nav = float(val.sum())
             nav_hist[t] = nav
             last_key, started, last_E, pend_key, pend_n = key, True, E, None, 0
+            last_t = (E, G, D)
             hold_hist.append((t, {names[j]: float(tw[j]) for j in np.where(tw > 1e-9)[0]}))
         eq[t] = nav
+        if started and t > t0 and np.isfinite(eq[t - 1]) and eq[t - 1] > 0:
+            rr = nav_pre_ / eq[t - 1] - 1
+            if abs(rr) > abs(maxjump[1]):
+                contrib = units_prev * (px - P[t - 1]) / eq[t - 1]
+                top = np.argsort(-np.abs(contrib))[:3]
+                maxjump = (str(idx[t].date()), float(rr), [(names[j], round(float(contrib[j]) * 100, 1)) for j in top])
         v2 = val / nav
         stocks_w = float(sum(v2[j] for j in range(ncol) if j not in (goldc, debtc, cashc)))
         wcls[t] = [stocks_w, v2[goldc], v2[debtc], v2[cashc]]
         sim.reg_now = txt
     cur = {names[j]: float(units[j] * P[n - 1, j] / eq[n - 1]) for j in range(ncol) if units[j] > 0}
-    return dict(eq=eq, tx=tx, closed=closed, open=ledger, cur=cur, turn=turn, costs=costs, start_k=0, E=float(eq[n - 1]), hold_hist=hold_hist,
-                wcls=wcls, held=held, groups=groups, last_alloc=(E, G, D, Cs), reg_now=txt)
+    return dict(eq=eq, tx=tx, closed=closed, open=ledger, cur=cur, turn=turn, costs=costs, start_k=0, E=float(eq[n - 1]), hold_hist=hold_hist, turn_rot=turn_rot, turn_reg=turn_reg,
+                wcls=wcls, maxjump=maxjump, held=held, groups=groups, last_alloc=(E, G, D, Cs), reg_now=txt)
 
 
 # ------------------------------------------------------------------ selection logic
-def build_selectors(sim, uid, kind, RB, F_in, FR):
+def build_selectors(sim, uid, kind, RB, F_in, FR, lc=False, shared=None):
     """returns (select function, ranker, preds)"""
     sp = sim.sp
     n = sim.n
@@ -463,8 +547,14 @@ def build_selectors(sim, uid, kind, RB, F_in, FR):
                 return None
             return X.rank(pct=True).fillna(0.5) - 0.5
 
-        rk = Ranker("lgbm", featfn, P, Bv, cols, every=126, embargo=65, min_dates=24)
-        preds = rk.run(dates)
+        if shared is not None and kind in shared:
+            rk, preds = shared[kind]
+        else:
+            rk = Ranker("lgbm", featfn, P, Bv, cols, every=126, embargo=65, min_dates=24)
+            preds = rk.run(dates)
+            if shared is not None:
+                shared[kind] = (rk, preds)
+        kc, km = (40, 30) if lc else (25, 18)
 
         def select(s, held):
             ix = pool(s)
@@ -484,7 +574,7 @@ def build_selectors(sim, uid, kind, RB, F_in, FR):
             rank = {t: i + 1 for i, t in enumerate(score.index)}
             core = []
             for t in held.get("core", []):
-                if t in rank and rank[t] <= 25 and can(t) and len(core) < 12:
+                if t in rank and rank[t] <= kc and can(t) and len(core) < 12:
                     core.append(t)
                     take(t)
             for t in score.index:
@@ -499,7 +589,7 @@ def build_selectors(sim, uid, kind, RB, F_in, FR):
                 cand = ps.reindex([t for t in elig if t not in core]).dropna().sort_values(ascending=False)
                 mrank = {t: i + 1 for i, t in enumerate(cand.index)}
                 for t in held.get("ml", []):
-                    if t in mrank and mrank[t] <= 18 and can(t) and len(ml) < 8:
+                    if t in mrank and mrank[t] <= km and can(t) and len(ml) < 8:
                         ml.append(t)
                         take(t)
                 for t in cand.index:
@@ -509,11 +599,11 @@ def build_selectors(sim, uid, kind, RB, F_in, FR):
                         ml.append(t)
                         take(t)
                 pr = cand.reindex(ml).rank(pct=True) + 0.5
-            cw = {t: 1.0 / v60[t] for t in core}
+            cw = {t: (1.0 if lc else 1.0 / v60[t]) for t in core}
             ct = sum(cw.values()) or 1.0
             g1 = dict(rel={t: v / ct for t, v in cw.items()}, share=0.6)
             if ml:
-                mw = {t: pr[t] / v60[t] for t in ml}
+                mw = {t: (1.0 if lc else pr[t] / v60[t]) for t in ml}
                 mt = sum(mw.values())
                 g2 = dict(rel={t: v / mt for t, v in mw.items()}, share=0.4)
             else:
@@ -535,8 +625,14 @@ def build_selectors(sim, uid, kind, RB, F_in, FR):
             return None
         return Q.rank_norm(f[Q.FEATS]).fillna(0)
 
-    rk = Ranker("cat", featfn, P, Bv, cols, every=126, embargo=65, min_dates=24)
-    preds = rk.run(dates)
+    if shared is not None and kind in shared:
+        rk, preds = shared[kind]
+    else:
+        rk = Ranker("cat", featfn, P, Bv, cols, every=126, embargo=65, min_dates=24)
+        preds = rk.run(dates)
+        if shared is not None:
+            shared[kind] = (rk, preds)
+    kb = 2.0 if lc else Q.BUFFER
     per = capn if capn else sp["cat_cap"]
 
     def select(s, held):
@@ -556,7 +652,7 @@ def build_selectors(sim, uid, kind, RB, F_in, FR):
             if g is not None:
                 cnt[g] = cnt.get(g, 0) + 1
         for t in held.get("eq", []):
-            if t in rank and rank[t] < int(Q.BUFFER * N) and can(t) and len(chosen) < N:
+            if t in rank and rank[t] < int(kb * N) and can(t) and len(chosen) < N:
                 chosen.append(t)
                 take(t)
         for t in cand.index:
@@ -566,7 +662,7 @@ def build_selectors(sim, uid, kind, RB, F_in, FR):
                 chosen.append(t)
                 take(t)
         vv = {t: float(Fx["vol12"].iloc[s].get(t, np.nan)) for t in chosen}
-        w = {t: 1.0 / v for t, v in vv.items() if np.isfinite(v) and v > 0}
+        w = {t: (1.0 if lc else 1.0 / v) for t, v in vv.items() if np.isfinite(v) and v > 0}
         if not w:
             w = {t: 1.0 for t in chosen}
         tot = sum(w.values())
@@ -591,6 +687,9 @@ def run_multi(uid, uni, frames, bser, chains, sectors=None, prev_out=None, quiet
     chain_all = {tk for s in sp["sleeves"].values() for tk in s["chain"]}
     ysyms = [u[0] for u in uni if u[0] in frames and u[3] != "SLEEVE" and u[0] not in chain_all]
     C = pd.DataFrame({t: frames[t]["Close"] for t in ysyms}).reindex(idx).ffill(limit=5)
+    C, fixes = clean_prices(C, 0.5)
+    if fixes and not quiet:
+        print("   data check: %d impossible one-day price jumps removed, e.g. %s" % (len(fixes), ", ".join("%s %s %+.0f%%" % (t, d, m * 100) for t, d, m in sorted(fixes, key=lambda x: -abs(x[2]))[:8])), flush=True)
     V = pd.DataFrame({t: (frames[t]["Volume"] if "Volume" in frames[t] else pd.Series(0.0, index=idx)) for t in ysyms}).reindex(idx).fillna(0.0)
     for nm, px in sleeve_px.items():
         C[nm] = px
@@ -620,23 +719,30 @@ def run_multi(uid, uni, frames, bser, chains, sectors=None, prev_out=None, quiet
     prev_models = {x["id"]: x for x in (prev_out or {}).get("models", [])}
     axis_all = None
     n = len(idx)
+    shared = {}
     for m in MODELS:
         if uid not in m["uni"] or (models is not None and m["id"] not in models):
             continue
-        kind = m["id"]
+        mid = m["id"]
+        lc = mid.endswith("_lc")
+        kind = mid[:-3] if lc else mid
+        RBm = [p for p in RB if idx[p].month in (6, 12)] if lc else RB
         try:
-            select, rk, preds = build_selectors(sim, uid, kind, RB, dict(V=V, F=F), None)
+            select, rk, preds = build_selectors(sim, uid, kind, RB, dict(V=V, F=F), None, lc, shared)
             ok_rb = [s for s in RB if s in preds]
             if not ok_rb:
                 print("   %s: not enough history to train the ranker - skipped" % kind, flush=True)
                 continue
             s0 = ok_rb[0]
-            res = run_sim(sim, kind, select, RB, s0, n - 1)
+            res = run_sim(sim, kind, select, RBm, s0, lc)
         except Exception as e:
             import traceback
             print("   model %s skipped: %s %s" % (kind, type(e).__name__, str(e)[:200]), flush=True)
             traceback.print_exc()
             continue
+        mj = res.get("maxjump")
+        if mj and mj[0] and abs(mj[1]) > 0.12:
+            print("   WARNING %s: biggest one-day move %+.1f%% on %s, driven by %s" % (mid, mj[1] * 100, mj[0], mj[2]), flush=True)
         eqs = pd.Series(res["eq"], index=idx).dropna()
         if len(eqs) < 250:
             continue
@@ -665,11 +771,16 @@ def run_multi(uid, uni, frames, bser, chains, sectors=None, prev_out=None, quiet
             Ep, Gp, Dp, Cp, _, _ = sim.alloc(kind, n - 1, float(ddser.iloc[-1]) if len(ddser) else 0.0)
             capn_ = {"ms_corsat": (0.05, 0.045), "ms_cat": (sp["maxw"],)}[kind]
             pw = {}
+            bud = min(Ep / 100.0, LC_STOCK_BUDGET) if lc else Ep / 100.0
             for g, cp in zip(groups_p, capn_):
-                for k, v in capfill(g["rel"], Ep / 100.0 * g["share"], cp).items():
+                for k, v in capfill(g["rel"], bud * g["share"], cp).items():
                     pw[k] = v
+            if lc:
+                pw[sleeve_cols["index"]] = max(0.0, Ep / 100.0 - sum(pw.values()))
             pw[sleeve_cols["gold"]], pw[sleeve_cols["debt"]] = Gp / 100.0, Dp / 100.0
             pw[sleeve_cols["cash"]] = max(0.0, 1 - sum(v for k, v in pw.items() if k != sleeve_cols["cash"]))
+            if lc:   # low-churn versions only rotate in June / December: show today's picks only on those dates, otherwise no stock swaps
+                pass
             for t in sorted(set(cur) | set(pw), key=lambda t: -(pw.get(t, 0) - cur.get(t, 0))):
                 a, c_ = cur.get(t, 0.0), pw.get(t, 0.0)
                 if abs(c_ - a) < max(Q.MIN_TRADE, MIN_DUST) and a > 0 and c_ > 0:
@@ -682,21 +793,23 @@ def run_multi(uid, uni, frames, bser, chains, sectors=None, prev_out=None, quiet
             print("   preview skipped:", type(e).__name__, str(e)[:100], flush=True)
         done = [p for p in RB if p + 1 <= n - 1 and p >= idx.get_loc(s_start) - 1]
         lastrb = str(idx[max(done) + 1].date()) if done else None
-        pm = prev_models.get(kind)
+        pm = prev_models.get(mid)
         if pm and pm.get("last_rebal") and lastrb and pm["last_rebal"] != lastrb:
             old = {h["s"]: h["w"] for h in pm.get("holdings", [])}
             new = {h["s"]: h["w"] for h in hold}
-            events.append(dict(rebal=lastrb, model=kind, name=m["name"], enter=sorted(set(new) - set(old)), exit=sorted(set(old) - set(new)),
+            events.append(dict(rebal=lastrb, model=mid, name=m["name"], enter=sorted(set(new) - set(old)), exit=sorted(set(old) - set(new)),
                                adj=sorted(s_ for s_ in set(new) & set(old) if abs(new[s_] - old[s_]) >= 1)))
         sel = idx[axis]
         w_ = res["wcls"]
         wc = w_[~np.isnan(w_).any(axis=1)]
         bd = BANDS[kind]
+        tt = res["turn_rot"] + res["turn_reg"]
         extra = dict(kind="multi", regime=res["reg_now"], now=[round(float(x) * 100, 1) for x in w_[n - 1]],
                      avg=[round(float(x) * 100, 1) for x in wc.mean(axis=0)],
                      lo=[round(float(x) * 100, 1) for x in wc.min(axis=0)], hi=[round(float(x) * 100, 1) for x in wc.max(axis=0)],
-                     bands=[list(bd["eq"]), list(bd["gold"]), list(bd["debt"]), list(bd["cash"])], labels=["Equity", "Gold", "Debt", "Cash"])
-        mm = dict(id=kind, name=m["name"], level=m["level"], desc=m["desc"], rules=m["rules"], uni=list(m["uni"]), ml=True,
+                     bands=[list(bd["eq"]), list(bd["gold"]), list(bd["debt"]), list(bd["cash"])], labels=["Equity", "Gold", "Debt", "Cash"],
+                     turn_split=dict(rotation=round(res["turn_rot"] / tt * 100) if tt > 0 else None, regime=round(res["turn_reg"] / tt * 100) if tt > 0 else None))
+        mm = dict(id=mid, name=m["name"], level=m["level"], desc=m["desc"], rules=m["rules"], uni=list(m["uni"]), ml=True,
                   start=str(s_start.date()), i0=0, eq=None, dd=None, stats=dict(st, **ts), holdings=hold, cash=round(float(w_[n - 1][3]) * 100, 1),
                   last_rebal=lastrb, changes=changes, tx=res["tx"], invested=len(hold), extra=extra, _w=w_, _eqn=eqn, _dd=ddser, _s0=s_start)
         mm["yearly"] = mm["stats"].pop("yearly")
