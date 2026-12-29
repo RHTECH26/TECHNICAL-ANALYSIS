@@ -1,0 +1,56 @@
+name: Update quant portfolio
+
+on:
+  schedule:
+    - cron: "50 12 * * 1-5"      # 6:20 PM IST, Mon-Fri (after the Indian close; global ETFs use the previous US close)
+  workflow_dispatch:             # lets you run it manually from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: quant.yml
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        # plain name = main (monthly) file with alerts and change log; ':Q' = quarterly; ':US' = US-listed ETFs only
+        job: [stocks, india_etf, global_etf, "stocks:Q", "india_etf:Q", "global_etf:Q", "global_etf:US", "global_etf:US:Q"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install yfinance pandas numpy openpyxl scipy scikit-learn lightgbm
+      - run: python scan_quant.py "${{ matrix.job }}"
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "actions@github.com"
+          job="${{ matrix.job }}"
+          name=$(echo "$job" | sed 's/:/__/g')
+          files="data/quant_${name}.json"
+          case "$job" in
+            *:*) ;;                                   # variant: only its own file
+            *) uid="$job"; files="$files data/quant_alerts_${uid}.json data/quant_log_${uid}.json" ;;
+          esac
+          mkdir -p /tmp/keep
+          for f in $files; do cp -f "$f" /tmp/keep/ || exit 0; done
+          git add $files
+          git diff --staged --quiet || git commit -q -m "Update quant portfolio (${job})"
+          for attempt in 1 2 3 4 5; do
+            git push && break
+            echo "Push attempt $attempt failed - taking the latest main and re-applying the new data..."
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            cp -f /tmp/keep/*.json data/
+            git add $files
+            git diff --staged --quiet || git commit -q -m "Update quant portfolio (${job})"
+            sleep 5
+          done

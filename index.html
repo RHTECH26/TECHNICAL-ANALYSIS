@@ -1102,6 +1102,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   <div class="card">
     <h4>Quant scan<span class="asof" id="qp-asof"></span></h4>
     <div class="bk-chips" id="qp-uni"></div>
+    <div class="al-ctl" id="qp-var"></div>
     <div class="al-ctl">
       <span class="ps-lab">Quant model</span>
       <select id="qp-model" class="ps-in" style="min-width:290px;"></select>
@@ -6769,10 +6770,13 @@ nav.tabs button{flex:0 0 auto;}
   var UNI = [{k:'stocks', l:'Indian Stocks · 20'}, {k:'india_etf', l:'Indian ETFs · 15'}, {k:'global_etf', l:'Global ETFs · 15'}];
   var LEVELS = ['Easy', 'Intermediate', 'Advanced', 'Machine Learning'];
   var PAL = ['#2563eb', '#d97706', '#059669', '#7c3aed', '#db2777'];
-  var S = {uid:'stocks', id:null, D:{}, A:{}, ovl:[], rng:'all', log:false, txN:200, q:'', act:'ALL', sk:'cagr', sd:-1, started:false};
+  var S = {uid:'stocks', vf:'M', vu:'ALL', id:null, D:{}, A:{}, ovl:[], rng:'all', log:false, txN:200, q:'', act:'ALL', sk:'cagr', sd:-1, started:false};
   var RNG = {all:null, '10Y':520, '5Y':260, '3Y':156, '1Y':52};
 
-  function cur(){ var D = S.D[S.uid]; return D ? D.models.filter(function(m){ return m.id === S.id; })[0] : null; }
+  // one data file per variant: main (monthly, all ETFs), __Q (quarterly), __US (US-listed ETFs only), __US__Q
+  function dk(uid){ return uid + (uid === 'global_etf' && S.vu === 'US' ? '__US' : '') + (S.vf === 'Q' ? '__Q' : ''); }
+  function isMain(){ return S.vf === 'M' && !(S.uid === 'global_etf' && S.vu === 'US'); }
+  function cur(){ var D = S.D[dk(S.uid)]; return D ? D.models.filter(function(m){ return m.id === S.id; })[0] : null; }
   function money(v, D){ if(!ok(v)) return '–'; var s = D.currency === 'INR' ? '₹' : '$'; return (v < 0 ? '-' : '') + s + Math.abs(Math.round(v)).toLocaleString(D.currency === 'INR' ? 'en-IN' : 'en-US'); }
   function tag(m){ var t = ''; if(m.ml) t += '<span class="qp-ml">ML</span>'; if(m.uni.length === 1) t += '<span class="qp-only">' + (m.uni[0] === 'stocks' ? 'stocks only' : '') + '</span>'; else if(m.uni.indexOf('stocks') < 0) t += '<span class="qp-only">ETF only</span>'; return t; }
 
@@ -6832,9 +6836,12 @@ nav.tabs button{flex:0 0 auto;}
 
   // ---------- render ----------
   function render(){
-    var D = S.D[S.uid];
+    var D = S.D[dk(S.uid)];
+    $('qp-var').innerHTML = '<span class="ps-lab">Rebalance</span>' + [['M', 'Monthly'], ['Q', 'Quarterly']].map(function(x){ return '<button type="button" class="echip" data-vf="' + x[0] + '" aria-pressed="' + (S.vf === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>'; }).join('') +
+      (S.uid === 'global_etf' ? '<span class="ps-lab" style="margin-left:14px;">ETFs</span>' + [['ALL', 'All global ETFs'], ['US', 'US-listed only']].map(function(x){ return '<button type="button" class="echip" data-vu="' + x[0] + '" aria-pressed="' + (S.vu === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>'; }).join('') : '') +
+      '<span class="al-note" style="margin-left:10px;">Each choice is a separate full back-test, so you can compare them.</span>';
     $('qp-uni').innerHTML = UNI.map(function(u){ var al = S.A[u.k]; var nn = al ? al.recent.length : 0; return '<button type="button" class="echip" data-u="' + u.k + '" aria-pressed="' + (S.uid === u.k ? 'true' : 'false') + '">' + u.l + (nn ? '<span class="qp-dot">' + nn + '</span>' : '') + '</button>'; }).join('');
-    if(!D){ $('qp-msg').hidden = false; $('qp-msg').textContent = D === null ? 'No data yet for this universe - run the "Update quant portfolio" workflow in GitHub → Actions (see the instructions).' : 'Loading…'; $('qp-body').hidden = true; $('qp-asof').textContent = ''; return; }
+    if(!D){ $('qp-msg').hidden = false; $('qp-msg').textContent = D === null ? 'No data yet for this choice - run the "Update quant portfolio" workflow in GitHub → Actions (it builds the monthly, quarterly and US-only versions).' : 'Loading…'; $('qp-body').hidden = true; $('qp-asof').textContent = ''; return; }
     $('qp-msg').hidden = true; $('qp-body').hidden = false;
     $('qp-asof').textContent = ' · prices to ' + D.asof + ' · updated ' + D.updated;
     if(!cur()) S.id = D.models[0].id;
@@ -6851,7 +6858,7 @@ nav.tabs button{flex:0 0 auto;}
   }
 
   function alertBox(D, m){
-    var al = S.A[S.uid], dl = Math.round((new Date(D.next_rebal) - new Date(D.asof)) / 86400000);
+    var al = isMain() ? S.A[S.uid] : null, dl = Math.round((new Date(D.next_rebal) - new Date(D.asof)) / 86400000);
     var ev = (D.log || []).filter(function(e){ return e.model === m.id; }).slice(0, 1)[0];
     var h = '<div class="qp-alert' + (m.changes.length ? '' : ' ok') + '">';
     h += '<b>Last rebalance:</b> ' + (m.last_rebal || '–') + ' &nbsp;·&nbsp; <b>Next rebalance:</b> ' + D.next_rebal + (dl >= 0 ? ' (in ' + dl + ' day' + (dl === 1 ? '' : 's') + ')' : '') + '<br>';
@@ -6859,7 +6866,7 @@ nav.tabs button{flex:0 0 auto;}
       var c = {ENTER:0, EXIT:0, ADD:0, TRIM:0}; m.changes.forEach(function(x){ c[x[2]]++; });
       h += '<b>⚠ If the model were rebalanced today it would change:</b> ' + c.ENTER + ' buy · ' + c.EXIT + ' sell · ' + (c.ADD + c.TRIM) + ' adjust.<br>' +
         m.changes.slice(0, 16).map(function(x){ return '<span class="qp-chg ' + x[2] + '" title="' + esc(x[1]) + '">' + x[2] + ' ' + esc(x[0]) + ' ' + f1(x[3]) + '→' + f1(x[4]) + '%</span>'; }).join('') + (m.changes.length > 16 ? ' … +' + (m.changes.length - 16) + ' more' : '') +
-        '<div class="al-note">Early view only. The official portfolio changes at the month-end rebalance; if stocks move back this list can shrink before then.</div>';
+        '<div class="al-note">Early view only. The official portfolio changes at the ' + (D.freq === 'Q' ? 'quarter-end' : 'month-end') + ' rebalance; if stocks move back this list can shrink before then.</div>';
     } else h += '✔ No change pending - the model would hold the same portfolio today.';
     if(ev) h += '<div class="al-note" style="margin-top:6px;"><b>Last logged change (' + ev.rebal + '):</b> entered ' + (ev.enter.join(', ') || '–') + ' · exited ' + (ev.exit.join(', ') || '–') + '</div>';
     $('qp-alert').innerHTML = h + '</div>';
@@ -6961,7 +6968,7 @@ nav.tabs button{flex:0 0 auto;}
   function logTab(D, m){
     var ev = (D.log || []).filter(function(e){ return e.model === m.id; });
     var h = '<tr><th>Rebalance</th><th>Entered</th><th>Exited</th><th>Weight changed ≥1%</th></tr>';
-    if(!ev.length) h += '<tr><td colspan="4" class="al-note">Nothing logged yet. From now on every time this model\'s portfolio changes at a month-end the change is recorded here. The back-tested history of past changes is in the transactions table below.</td></tr>';
+    if(!ev.length) h += '<tr><td colspan="4" class="al-note">Nothing logged yet. From now on every time this model\'s portfolio changes at a ' + (D.freq === 'Q' ? 'quarter-end' : 'month-end') + ' the change is recorded here. The back-tested history of past changes is in the transactions table below.</td></tr>';
     ev.forEach(function(e){ h += '<tr><td>' + e.rebal + '</td><td>' + esc(e.enter.join(', ') || '–') + '</td><td>' + esc(e.exit.join(', ') || '–') + '</td><td>' + esc(e.adj.join(', ') || '–') + '</td></tr>'; });
     $('qp-log-t').innerHTML = h;
   }
@@ -6981,18 +6988,19 @@ nav.tabs button{flex:0 0 auto;}
   }
 
   function csv(){
-    var D = S.D[S.uid], m = cur(); if(!m) return;
+    var D = S.D[dk(S.uid)], m = cur(); if(!m) return;
     var rows = [['Date', 'Symbol', 'Action', 'Price', 'Weight before %', 'Weight after %', 'Amount', 'Qty', 'Cost', 'Result on exit %', 'Held months']].concat(txRows(m));
     var t = rows.map(function(r){ return r.map(function(c){ return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], {type: 'text/csv'})); a.download = 'quant_' + S.uid + '_' + m.id + '_transactions.csv'; a.click();
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], {type: 'text/csv'})); a.download = 'quant_' + dk(S.uid) + '_' + m.id + '_transactions.csv'; a.click();
   }
 
   // ---------- data ----------
   function loadJSON(u){ return fetch(u + '?' + Date.now()).then(function(r){ if(!r.ok) throw 0; return r.json(); }).catch(function(){ return null; }); }
   function load(uid){
-    if(S.D[uid] !== undefined){ render(); return; }
+    var k = dk(uid);
+    if(S.D[k] !== undefined){ render(); return; }
     render();
-    loadJSON('data/quant_' + uid + '.json').then(function(j){ S.D[uid] = j; if(j && !S.id) S.id = null; render(); });
+    loadJSON('data/quant_' + k + '.json').then(function(j){ S.D[k] = j; if(j && !S.id) S.id = null; render(); });
   }
   function badge(){
     var tot = 0;
@@ -7009,6 +7017,8 @@ nav.tabs button{flex:0 0 auto;}
     var P = $('panel-quant');
     P.addEventListener('click', function(e){
       var t = e.target, b;
+      if((b = t.closest('[data-vf]'))){ S.vf = b.dataset.vf; S.txN = 200; load(S.uid); return; }
+      if((b = t.closest('[data-vu]'))){ S.vu = b.dataset.vu; S.txN = 200; load(S.uid); return; }
       if((b = t.closest('[data-u]'))){ S.uid = b.dataset.u; S.id = null; S.ovl = []; S.txN = 200; load(S.uid); return; }
       if((b = t.closest('[data-r]'))){ S.rng = b.dataset.r; render(); return; }
       if((b = t.closest('[data-sk]'))){ var k = b.dataset.sk; if(S.sk === k) S.sd = -S.sd; else { S.sk = k; S.sd = k === 'name' || k === 'start' || k === 'level' ? 1 : -1; } render(); return; }
@@ -7023,7 +7033,7 @@ nav.tabs button{flex:0 0 auto;}
       if(t.id === 'qp-model'){ S.id = t.value; S.txN = 200; render(); return; }
       if(t.dataset && t.dataset.ov){ var i = S.ovl.indexOf(t.dataset.ov); if(i >= 0) S.ovl.splice(i, 1); else { if(S.ovl.length >= 4){ t.checked = false; return; } S.ovl.push(t.dataset.ov); } render(); }
     });
-    P.addEventListener('input', function(e){ if(e.target.id === 'qp-q'){ S.q = e.target.value; txTab(S.D[S.uid], cur()); } });
+    P.addEventListener('input', function(e){ if(e.target.id === 'qp-q'){ S.q = e.target.value; txTab(S.D[dk(S.uid)], cur()); } });
     load(S.uid);
   }
   document.querySelectorAll('.rs-subnav button[data-rsub="quant"]').forEach(function(b){ b.addEventListener('click', function(){ if(!S.started){ S.started = true; init(); } }); });

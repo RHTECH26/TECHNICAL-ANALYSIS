@@ -244,7 +244,7 @@ def rank_norm(df):
 
 
 # ------------------------------------------------------------------ machine learning
-def ml_scores(F, EXT, RB, C, cfg, frames):
+def ml_scores(F, EXT, RB, C, cfg, frames, step=1):
     """walk-forward ML scores for every position in EXT. returns {pos: (enet Series, lgbm Series)}, info"""
     from sklearn.linear_model import ElasticNet
     try:
@@ -267,7 +267,8 @@ def ml_scores(F, EXT, RB, C, cfg, frames):
         rows[k] = (X, y, fw if k + 1 < len(RB) else None)
     model_e = model_g = None
     last_fit = -99
-    MINT, MAXT, EMB, EVERY = 36, 60, 1, 3
+    # window sizes are counted in rebalance periods: 36-60 months of history, refit about every 3 months
+    MINT, MAXT, EMB, EVERY = 36 // step, 60 // step, 1, max(1, 3 // step)
     for ei, pos in enumerate(EXT):
         k_now = max(i for i, p in enumerate(RB) if p <= pos)
         kmax = k_now - 1 - EMB           # last label month allowed in training
@@ -578,11 +579,16 @@ def trade_stats(res, cx, last_pos, years):
 
 
 # ------------------------------------------------------------------ universe run
-def month_ends(idx, last_ok):
+def month_ends(idx, last_ok, step=1):
+    """positions of the last bar of each month (step=1) or of each calendar quarter - Mar/Jun/Sep/Dec (step=3)"""
     s = pd.Series(range(len(idx)), index=idx)
-    g = s.groupby([idx.year, idx.month]).last().values.tolist()
+    grp = s.groupby([idx.year, idx.month]).last()
+    keys = list(grp.index)
+    g = grp.values.tolist()
     if not last_ok and len(g) > 1:
-        g = g[:-1]
+        g, keys = g[:-1], keys[:-1]
+    if step > 1:
+        g = [p for p, k in zip(g, keys) if k[1] % step == 0]
     return g
 
 
@@ -590,7 +596,21 @@ def is_month_end(last):
     return (last + pd.offsets.BDay(1)).month != last.month
 
 
-def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=False, models=None):
+def is_period_end(last, step=1):
+    return is_month_end(last) and (step == 1 or last.month % step == 0)
+
+
+def qtxt(t, step):
+    """wording for the quarterly variant"""
+    if step == 1:
+        return t
+    for a, b in (("Rebalance monthly", "Rebalance quarterly"), ("next-month", "next-quarter"), ("rank-normalised each month", "rank-normalised at each rebalance"),
+                 ("1-month embargo", "1-quarter embargo"), ("train on the past 36-60 months", "train on the past 3-5 years"), ("each month", "each quarter"), ("every month", "every quarter"), ("monthly", "quarterly")):
+        t = t.replace(a, b)
+    return t
+
+
+def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=False, models=None, step=1):
     cfg = dict(CFG[uid])
     ysyms = [u[0] for u in uni if u[0] in frames]
     meta = {u[0]: u for u in uni}
@@ -613,10 +633,10 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     reg = (B > B.rolling(200, min_periods=150).mean())
     cx.regime_ok = lambda pos: bool(reg.iloc[pos]) if pd.notna(reg.iloc[pos]) else False
     last = idx[-1]
-    me_now = is_month_end(last)
-    RB = month_ends(idx, me_now)
+    me_now = is_period_end(last, step)
+    RB = month_ends(idx, me_now, step)
     RB = [p for p in RB if p >= 260]
-    if len(RB) < 12:
+    if len(RB) < (12 if step == 1 else 8):
         raise SystemExit("not enough history to back-test %s" % uid)
     EXT = list(RB) + ([len(idx) - 1] if RB[-1] != len(idx) - 1 else [])
     FR = {p: frame_at(F, p, cfg["min_tv"]) for p in EXT}
@@ -626,7 +646,7 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     mlinfo, MLS = None, {}
     use = [m for m in MODELS if uid in m["uni"] and (models is None or m["id"] in models)]
     if any(m.get("ml") for m in use):
-        MLS, mlinfo = ml_scores(F, EXT, RB, C, cfg, FR)
+        MLS, mlinfo = ml_scores(F, EXT, RB, C, cfg, FR, step)
         if not quiet:
             print("   ML engine %s | walk-forward months scored: %d | mean IC %.3f" % (mlinfo["engine"], len(MLS), np.mean(mlinfo["ic"]) if mlinfo["ic"] else 0), flush=True)
     # axis
@@ -690,7 +710,8 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
         sel = idx[ax]
         ev_ = eqn.reindex(sel)
         dv_ = (ddser * 100).reindex(sel)
-        mm = dict(id=m["id"], name=m["name"], level=m["level"], desc=m["desc"], rules=m["rules"], uni=list(m["uni"]), ml=bool(m.get("ml")),
+        rules_ = [qtxt(x, step) for x in m["rules"]]
+        mm = dict(id=m["id"], name=m["name"], level=m["level"], desc=qtxt(m["desc"], step), rules=rules_, uni=list(m["uni"]), ml=bool(m.get("ml")),
                   start=str(s0.date()), i0=i0, eq=[None if not np.isfinite(x) else round(float(x), 2) for x in ev_.values],
                   dd=[None if not np.isfinite(x) else round(float(x), 2) for x in dv_.values],
                   stats=dict(st, **ts), holdings=hold, cash=round((1 - sum(cur.values())) * 100, 1), last_rebal=lastrb, changes=changes,
@@ -706,13 +727,14 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
         if not quiet:
             print("   %-34s start %s  CAGR %6.1f%%  maxDD %6.1f%%  Sharpe %s  trades %d  win %s" % (m["name"][:34], mm["start"], st["cagr"], st["maxdd"], st["sharpe"], ts["trades"], ts["win"]), flush=True)
     bm_axis = [round(float(B.iloc[p] / B.iloc[axis[0]] * 100), 2) for p in axis]
-    nxt = last + pd.offsets.BMonthEnd(0) if not me_now else last + pd.offsets.BMonthEnd(1)
+    off = pd.offsets.BMonthEnd if step == 1 else (lambda n: pd.offsets.BQuarterEnd(n, startingMonth=3))
+    nxt = last + off(0) if not me_now else last + off(1)
     out = dict(
         updated=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), asof=str(last.date()), id=uid, label=cfg["label"], currency=cfg["currency"],
         capital=cfg["capital"], N=N, maxw=cfg["maxw"], cost=cfg["cost"], cash_rate=cfg["cash"], universe=len(ysyms), eligible=len(FR[EXT[-1]]),
-        month_end_now=bool(me_now), next_rebal=str(nxt.date()), dates=[str(idx[p].date()) for p in axis], bench=bm_axis, bench_start=str(idx[axis[0]].date()),
+        freq="M" if step == 1 else "Q", month_end_now=bool(me_now), next_rebal=str(nxt.date()), dates=[str(idx[p].date()) for p in axis], bench=bm_axis, bench_start=str(idx[axis[0]].date()),
         assumptions=[
-            "Rebalanced at each month-end close; holdings drift between rebalances.",
+            ("Rebalanced at each month-end close; holdings drift between rebalances." if step == 1 else "Rebalanced at each quarter-end close (Mar, Jun, Sep, Dec); holdings drift between rebalances."),
             "Costs per side: %.2f%% of the traded value (brokerage, taxes, slippage - an assumption)." % (cfg["cost"] * 100),
             "Cash earns %.1f%% a year." % (cfg["cash"] * 100),
             "Max weight %d%% per holding; ranks within the top %.1fx N are kept (turnover buffer); adjustments under 1%% of the portfolio are skipped." % (cfg["maxw"] * 100, BUFFER),
@@ -749,27 +771,51 @@ def sectors_from_growth():
 
 
 def main(argv=None):
+    """usage: scan_quant.py stocks | india_etf | global_etf [...]
+       a spec can carry flags:  global_etf:Q  (quarterly)   global_etf:US  (US-listed ETFs only)   global_etf:US:Q  (both)
+       the plain spec is the main file (also writes the change log and alerts); flagged specs write their own quant_<id>__<flags>.json"""
     import scan_global_mp as G
     import scan_buy_watchlist as B
     argv = argv or sys.argv[1:] or ["stocks"]
-    for uid in argv:
+    for spec in argv:
+        parts = spec.split(":")
+        uid, flags = parts[0], [f for f in parts[1:] if f]
+        step = 3 if "Q" in flags else 1
+        us = "US" in flags
+        if us and uid != "global_etf":
+            raise SystemExit("the US flag only applies to global_etf")
+        default = not flags
+        suffix = "".join("__" + f for f in ("US", "Q") if f in flags)
         meta = B.UNIVERSES[uid]
         uni = B.build_universe(uid)
-        print("\n===== QUANT PORTFOLIO: %s (%d securities) =====" % (meta["label"], len(uni)), flush=True)
+        if us:
+            uni = [u for u in uni if "." not in u[0] and not str(u[0]).startswith("^")]      # drops London / Tokyo / Xetra ... listings
+        print("\n===== QUANT PORTFOLIO: %s%s (%d securities) =====" % (meta["label"], (" [" + ":".join(flags) + "]") if flags else "", len(uni)), flush=True)
         bser = G.bench(meta["bench"])
         frames, failed = G.download([u[0] for u in uni])
         last_b = bser.index[-1]
-        frames = {s: d for s, d in frames.items() if (last_b - d.index[-1]).days <= 10}
+        frames = {s_: d for s_, d in frames.items() if (last_b - d.index[-1]).days <= 10}
         if len(frames) < max(15, 0.3 * len(uni)):
             raise SystemExit("only %d of %d securities downloaded - stopping so the old file is kept" % (len(frames), len(uni)))
-        path = os.path.join(OUT_DIR, "quant_%s.json" % uid)
+        path = os.path.join(OUT_DIR, "quant_%s%s.json" % (uid, suffix))
         prev = None
-        try:
-            prev = json.load(open(path))
-        except Exception:
-            pass
-        out = jsonable(run_universe(uid, uni, frames, bser, sectors_from_growth() if uid == "stocks" else None, prev))
+        if default:
+            try:
+                prev = json.load(open(path))
+            except Exception:
+                pass
+        out = jsonable(run_universe(uid, uni, frames, bser, sectors_from_growth() if uid == "stocks" else None, prev, step=step))
         out["bench_name"] = meta["bench_name"]
+        out["univ_filter"] = "US" if us else "ALL"
+        if us:
+            out["assumptions"].append("US-listed ETFs only: funds listed in London, Tokyo, Frankfurt etc. are left out. Benchmark is unchanged.")
+        os.makedirs(OUT_DIR, exist_ok=True)
+        if not default:
+            out.pop("events", None)
+            out["log"] = []
+            sz = G.write_json(path, out)
+            print("Wrote %s (%d KB), %d models" % (path, sz // 1024, len(out["models"])), flush=True)
+            continue
         logp = os.path.join(OUT_DIR, "quant_log_%s.json" % uid)
         try:
             log = json.load(open(logp))
@@ -780,7 +826,6 @@ def main(argv=None):
             e["logged"] = stamp
             log.append(e)
         out["log"] = log[-300:][::-1]
-        os.makedirs(OUT_DIR, exist_ok=True)
         sz = G.write_json(path, out)
         G.write_json(logp, log[-300:])
         cutoff = str((pd.Timestamp(out["asof"]) - pd.Timedelta(days=12)).date())
