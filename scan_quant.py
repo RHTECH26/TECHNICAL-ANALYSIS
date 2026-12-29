@@ -106,6 +106,46 @@ MODELS = [
          rules=["Score = 0.7 x multi-factor z-score + 0.3 x LightGBM z-score", "Top N, inverse-volatility weights"]),
 ]
 FEATS = ["m1", "m3", "m6_1", "m12_1", "vol3", "vol12", "beta", "dd", "d200", "rv", "vchg"]
+CFEATS = ["m1", "m3", "m12_1", "vol3", "vol12", "dd", "d200", "rsi14", "z20", "m36_12", "lo52", "volspike"]   # what the contrarian ML models look at
+CU = ("stocks", "global_etf")
+CMODELS = [
+    dict(id="c_strev", name="Short-Term Reversal (1-month losers)", level="Contrarian", uni=CU, score="strev", w="invvol",
+         desc="Buys last month's biggest losers. Short-term over-reaction tends to snap back over the next few weeks (Jegadeesh 1990).",
+         rules=["Rank by last 1-month return, worst first", "Hold the top N, inverse-volatility weights", "Rebalance monthly"]),
+    dict(id="c_pullback", name="Pullback in an Uptrend", level="Contrarian", uni=CU, score="strev", w="invvol", pre="uptrend",
+         desc="Contrarian only inside winners: names with a positive 12-month return and above their 200-day average that fell the most last month.",
+         rules=["Candidates: 12-1 month return > 0 and price above 200-day average", "Rank by last 1-month return, worst first", "Top N, inverse-volatility weights"]),
+    dict(id="c_rsi", name="Oversold RSI(14) in an Uptrend", level="Contrarian", uni=CU, score="rsi", w="invvol", pre="uptrend",
+         desc="Buys the most oversold names (lowest 14-day RSI) but only while the longer trend is still up - dip buying, not falling knives.",
+         rules=["Candidates: positive 12-1 month return, price above 200-day average", "Rank by RSI(14), lowest first", "Top N, inverse-volatility weights"]),
+    dict(id="c_boll", name="Bollinger Dip (20-day z-score)", level="Contrarian", uni=CU, score="boll", w="invvol", pre="m12pos",
+         desc="Buys names furthest below their 20-day average in standard-deviation terms (mean reversion), restricted to positive 12-month performers.",
+         rules=["z = (price - 20-day average) / 20-day std-dev", "Candidates: 12-1 month return > 0", "Rank by z, lowest first; top N, inverse-volatility weights"]),
+    dict(id="c_deep", name="Deep Drawdown Rebound", level="Contrarian", uni=CU, score="deep", w="invvol", pre="bounce",
+         desc="Buys names far below their 52-week high that have already lifted at least 10% off the 52-week low (a bounce has started).",
+         rules=["Candidates: price at least 10% above its 52-week low", "Rank by drawdown from the 52-week high, deepest first", "Top N, inverse-volatility weights"]),
+    dict(id="c_ltrev", name="Long-Term Loser Reversal (3-year)", level="Contrarian", uni=CU, score="ltrev", w="invvol", pre="notcrash",
+         desc="De Bondt-Thaler: the worst performers of the last 3 years (skipping the latest year) tend to mean-revert. Names still in a crash are skipped.",
+         rules=["Score = return from 36 to 12 months ago, worst first", "Skip names down more than 35% in the last 12 months", "Top N, inverse-volatility weights"]),
+    dict(id="c_capit", name="Volume Capitulation", level="Contrarian", uni=CU, score="capit", w="invvol",
+         desc="Looks for selling climaxes: a fall in price on unusually heavy traded value over the last week, which often marks an exhaustion low.",
+         rules=["Score = z(5-day traded value vs 60-day) + z(-1 month return)", "Top N, inverse-volatility weights"]),
+    dict(id="c_blend", name="Contrarian Composite", level="Contrarian", uni=CU, score="cblend", w="invvol", pre="notcrash",
+         desc="Z-score blend of four contrarian signals: last-month loss, low RSI, low Bollinger z-score and depth of the 52-week drawdown.",
+         rules=["Composite = average of z(-1m return), z(-RSI14), z(-20-day z-score), z(-52-week-high proximity)", "Skip names down more than 35% in 12 months", "Top N, inverse-volatility weights"]),
+    dict(id="c_blend_reg", name="Contrarian Composite + Market Filter", level="Contrarian", uni=CU, score="cblend", w="invvol", pre="notcrash", regime=True,
+         desc="The composite, but fully in cash while the benchmark is below its 200-day average - avoids buying dips in a bear market.",
+         rules=["Same as Contrarian Composite", "If benchmark < 200-day average: all cash until it recovers"]),
+    dict(id="c_ml_enet", name="ML: Contrarian Elastic Net Ranker", level="Contrarian", uni=CU, score="ml_enet", w="invvol", ml=True,
+         desc="Linear model trained walk-forward on oversold / reversal features (RSI, 20-day z-score, 1-month and 3-year returns, drawdown, volume spike) to predict next-month rank.",
+         rules=["12 reversal-style features, rank-normalised each month", "Target: next-month cross-sectional rank", "Walk-forward: train on the past 36-60 months, 1-month embargo, refit quarterly", "Top N by predicted rank, inverse-volatility weights"]),
+    dict(id="c_ml_lgbm", name="ML: Contrarian LightGBM Ranker", level="Contrarian", uni=CU, score="ml_lgbm", w="invvol", ml=True,
+         desc="Gradient-boosted trees on the same reversal features - learns when a dip is worth buying and when it is a falling knife.",
+         rules=["Same features and walk-forward set-up as the Elastic Net", "150 shallow trees, strong regularisation", "Top N by predicted rank, inverse-volatility weights"]),
+    dict(id="c_ml_blend", name="ML Blend (50% contrarian composite / 50% ML)", level="Contrarian", uni=CU, score="c_ml_blend", w="invvol", ml=True, pre="notcrash",
+         desc="Half the rules-based contrarian composite, half the contrarian LightGBM score. The rules anchor the ML so it does not chase noise.",
+         rules=["Score = 0.5 x contrarian composite z-score + 0.5 x LightGBM z-score", "Skip names down more than 35% in 12 months", "Top N, inverse-volatility weights"]),
+]
 
 
 # ------------------------------------------------------------------ small helpers
@@ -207,7 +247,7 @@ def w_hrp(names, R, maxw):
 
 
 # ------------------------------------------------------------------ features
-def build_features(C, V, B):
+def build_features(C, V, B, extra=False):
     r = C.pct_change(fill_method=None)
     F = {}
     F["m1"] = C / C.shift(21) - 1
@@ -229,6 +269,17 @@ def build_features(C, V, B):
     F["vchg"] = tv.rolling(21, min_periods=10).mean() / tv.rolling(126, min_periods=60).mean() - 1
     bm = (B.shift(21) / B.shift(252) - 1)
     F["resm"] = F["m12_1"] - F["beta"].mul(bm, axis=0)
+    if extra:                                                       # contrarian signals
+        d = C.diff()
+        up = d.clip(lower=0).rolling(14, min_periods=10).mean()
+        dn = (-d.clip(upper=0)).rolling(14, min_periods=10).mean()
+        F["rsi14"] = 100 - 100 / (1 + up / dn.where(dn > 0))
+        F["rsi14"] = F["rsi14"].where(dn > 0, 100.0).where(up.notna())
+        sd20 = C.rolling(20, min_periods=15).std()
+        F["z20"] = (C - C.rolling(20, min_periods=15).mean()) / sd20.where(sd20 > 0)
+        F["m36_12"] = C.shift(252) / C.shift(756) - 1               # 3-year losers, skipping the latest year
+        F["lo52"] = C / C.rolling(252, min_periods=200).min() - 1   # distance above the 52-week low
+        F["volspike"] = tv.rolling(5, min_periods=3).mean() / tv.rolling(60, min_periods=40).mean() - 1
     return F, r
 
 
@@ -244,7 +295,7 @@ def rank_norm(df):
 
 
 # ------------------------------------------------------------------ machine learning
-def ml_scores(F, EXT, RB, C, cfg, frames, step=1):
+def ml_scores(F, EXT, RB, C, cfg, frames, step=1, feats=None):
     """walk-forward ML scores for every position in EXT. returns {pos: (enet Series, lgbm Series)}, info"""
     from sklearn.linear_model import ElasticNet
     try:
@@ -252,12 +303,13 @@ def ml_scores(F, EXT, RB, C, cfg, frames, step=1):
     except Exception:
         lgb = None
     from sklearn.ensemble import HistGradientBoostingRegressor
+    feats = feats or FEATS
     out, info = {}, dict(engine="lightgbm" if lgb else "sklearn-hist-gbm", ic=[], imp={})
     P = C.values
     rows = {}
     for k, pos in enumerate(RB):
         f = frames[pos]
-        X = rank_norm(f[FEATS]).fillna(0)
+        X = rank_norm(f[feats]).fillna(0)
         y = None
         if k + 1 < len(RB):
             nxt = RB[k + 1]
@@ -282,12 +334,12 @@ def ml_scores(F, EXT, RB, C, cfg, frames, step=1):
             if lgb:
                 model_g = lgb.LGBMRegressor(n_estimators=150, learning_rate=0.05, num_leaves=15, min_child_samples=100, subsample=0.8, subsample_freq=1,
                                             colsample_bytree=0.8, reg_lambda=5.0, verbose=-1, n_jobs=2, random_state=7).fit(Xs.values, ys.values)
-                info["imp"] = dict(zip(FEATS, [float(x) for x in model_g.feature_importances_]))
+                info["imp"] = dict(zip(feats, [float(x) for x in model_g.feature_importances_]))
             else:
                 model_g = HistGradientBoostingRegressor(max_iter=150, learning_rate=0.05, max_leaf_nodes=15, l2_regularization=5.0, random_state=7).fit(Xs.values, ys.values)
             last_fit = k_now
         f = frames[pos]
-        X = rank_norm(f[FEATS]).fillna(0)
+        X = rank_norm(f[feats]).fillna(0)
         se = pd.Series(model_e.predict(X.values), index=X.index)
         sg = pd.Series(model_g.predict(X.values), index=X.index)
         out[pos] = (se, sg)
@@ -326,6 +378,24 @@ def target_weights(m, f, pos, cx, prev, ml):
         s = f["resm"]
     elif sc == "momrev":
         s = zs(f["m12_1"]) + 0.5 * zs(-f["m1"])
+    elif sc == "strev":
+        s = -f["m1"]
+    elif sc == "rsi":
+        s = -f["rsi14"]
+    elif sc == "boll":
+        s = -f["z20"]
+    elif sc == "deep":
+        s = -f["dd"]
+    elif sc == "ltrev":
+        s = -f["m36_12"]
+    elif sc == "capit":
+        s = zs(f["volspike"]) + zs(-f["m1"])
+    elif sc in ("cblend", "c_ml_blend"):
+        s = (zs(-f["m1"]) + zs(-f["rsi14"]) + zs(-f["z20"]) + zs(-f["dd"])) / 4
+        if sc == "c_ml_blend":
+            if ml is None or ml[1] is None:
+                return None, None
+            s = 0.5 * zs(s) + 0.5 * zs(ml[1].reindex(f.index))
     elif sc in ("comp", "ml_blend"):
         s = (zs(f["m12_1"]) + zs(f["m6_1"]) - zs(f["vol12"]) + zs(f["d200"].fillna(0)) + zs(f["dd"])) / 5
         if sc == "ml_blend":
@@ -346,6 +416,14 @@ def target_weights(m, f, pos, cx, prev, ml):
         s = s[f["d210"] > 0]
     elif pre == "absmom":
         s = s[f["m12_1"] > 0]
+    elif pre == "uptrend":
+        s = s[(f["m12_1"] > 0) & (f["d200"] > 0)]
+    elif pre == "m12pos":
+        s = s[f["m12_1"] > 0]
+    elif pre == "bounce":
+        s = s[f["lo52"] > 0.10]
+    elif pre == "notcrash":
+        s = s[f["m12_1"] > -0.35]
     s = s.dropna().sort_values(ascending=False)
     if s.empty:
         return {}, s
@@ -610,7 +688,7 @@ def qtxt(t, step):
     return t
 
 
-def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=False, models=None, step=1):
+def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=False, models=None, step=1, contrarian=False):
     cfg = dict(CFG[uid])
     ysyms = [u[0] for u in uni if u[0] in frames]
     meta = {u[0]: u for u in uni}
@@ -618,7 +696,7 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     C = pd.DataFrame({t: frames[t]["Close"] for t in ysyms}).reindex(idx).ffill(limit=5)
     V = pd.DataFrame({t: (frames[t]["Volume"] if "Volume" in frames[t] else pd.Series(0.0, index=idx)) for t in ysyms}).reindex(idx).fillna(0.0)
     B = bser.reindex(idx).ffill()
-    F, R = build_features(C, V, B)
+    F, R = build_features(C, V, B, extra=contrarian)
     cx = Ctx()
     cx.cfg, cx.C, cx.R, cx.P = cfg, C, R, C.values
     cx.col = {t: i for i, t in enumerate(C.columns)}
@@ -644,9 +722,9 @@ def run_universe(uid, uni, frames, bser, sectors=None, prev_out=None, quiet=Fals
     if not quiet:
         print("%s: %d securities, %d month-ends, eligible now %d" % (uid, len(ysyms), len(RB), len(FR[EXT[-1]])), flush=True)
     mlinfo, MLS = None, {}
-    use = [m for m in MODELS if uid in m["uni"] and (models is None or m["id"] in models)]
+    use = [m for m in (CMODELS if contrarian else MODELS) if uid in m["uni"] and (models is None or m["id"] in models)]
     if any(m.get("ml") for m in use):
-        MLS, mlinfo = ml_scores(F, EXT, RB, C, cfg, FR, step)
+        MLS, mlinfo = ml_scores(F, EXT, RB, C, cfg, FR, step, CFEATS if contrarian else None)
         if not quiet:
             print("   ML engine %s | walk-forward months scored: %d | mean IC %.3f" % (mlinfo["engine"], len(MLS), np.mean(mlinfo["ic"]) if mlinfo["ic"] else 0), flush=True)
     # axis
@@ -785,7 +863,10 @@ def main(argv=None):
         if us and uid != "global_etf":
             raise SystemExit("the US flag only applies to global_etf")
         default = not flags
-        suffix = "".join("__" + f for f in ("US", "Q") if f in flags)
+        contrarian = "C" in flags
+        if contrarian and (us or step != 1 or uid not in CU):
+            raise SystemExit("the contrarian set runs monthly on stocks or global_etf only (stocks:C, global_etf:C)")
+        suffix = "".join("__" + f for f in ("C", "US", "Q") if f in flags)
         import quant_multi as QM
         multi = uid in QM.SPEC
         if multi and flags:
@@ -815,7 +896,7 @@ def main(argv=None):
         if multi:
             out = jsonable(QM.run_multi(uid, uni, frames, bser, chains, sectors_from_growth() if uid == "multi_in" else None, prev))
         else:
-            out = jsonable(run_universe(uid, uni, frames, bser, sectors_from_growth() if uid == "stocks" else None, prev, step=step))
+            out = jsonable(run_universe(uid, uni, frames, bser, sectors_from_growth() if uid == "stocks" else None, prev, step=step, contrarian=contrarian))
         out["bench_name"] = meta["bench_name"]
         out["univ_filter"] = "US" if us else "ALL"
         if us:

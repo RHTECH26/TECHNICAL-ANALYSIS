@@ -911,6 +911,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="rrg">RRG</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="ms">MRSI</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="quant">Quant Scan</button>
+    <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="contrarian">Contrarian</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="bwl">Watchlist Scan</button>
     <button type="button" class="echip" role="tab" aria-pressed="false" data-rsub="ps">Portfolio Scan</button>
   </div>
@@ -1100,7 +1101,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   <div class="rs-subpanel" id="rs-sub-quant">
 <div id="panel-quant">
   <div class="card">
-    <h4>Quant scan<span class="asof" id="qp-asof"></span></h4>
+    <h4><span id="qp-ttl">Quant scan</span><span class="asof" id="qp-asof"></span></h4>
     <div class="bk-chips" id="qp-uni"></div>
     <div class="al-ctl" id="qp-var"></div>
     <div class="al-ctl">
@@ -1150,6 +1151,7 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
   </div>
 </div>
   </div>
+  <div class="rs-subpanel" id="rs-sub-contrarian"></div>
   <div class="rs-subpanel" id="rs-sub-bwl">
 <div id="panel-bwl">
   <div class="card" id="bwl-card">
@@ -6772,12 +6774,15 @@ nav.tabs button{flex:0 0 auto;}
   var LEVELS = ['Easy', 'Intermediate', 'Advanced', 'Machine Learning', 'Multi-Asset'];
   function isMulti(u){ return u === 'multi_in' || u === 'multi_us'; }
   var PAL = ['#2563eb', '#d97706', '#059669', '#7c3aed', '#db2777'];
-  var S = {uid:'stocks', vf:'M', vu:'ALL', id:null, D:{}, A:{}, ovl:[], rng:'all', log:false, txN:200, q:'', act:'ALL', sk:'cagr', sd:-1, started:false};
+  var S = {mode:'std', uid:'stocks', vf:'M', vu:'ALL', id:null, D:{}, A:{}, ovl:[], rng:'all', log:false, txN:200, q:'', act:'ALL', sk:'cagr', sd:-1, started:false};
   var RNG = {all:null, '10Y':520, '5Y':260, '3Y':156, '1Y':52};
 
   // one data file per variant: main (monthly, all ETFs), __Q (quarterly), __US (US-listed ETFs only), __US__Q
-  function dk(uid){ if(isMulti(uid)) return uid; return uid + (uid === 'global_etf' && S.vu === 'US' ? '__US' : '') + (S.vf === 'Q' ? '__Q' : ''); }
-  function isMain(){ if(isMulti(S.uid)) return true; return S.vf === 'M' && !(S.uid === 'global_etf' && S.vu === 'US'); }
+  var CUNI = [{k:'stocks', l:'Indian Stocks · 20'}, {k:'global_etf', l:'Global ETFs · 15'}];
+  function UL(){ return S.mode === 'c' ? CUNI : UNI; }
+  function LV(){ return S.mode === 'c' ? ['Contrarian'] : LEVELS; }
+  function dk(uid){ if(S.mode === 'c') return uid + '__C'; if(isMulti(uid)) return uid; return uid + (uid === 'global_etf' && S.vu === 'US' ? '__US' : '') + (S.vf === 'Q' ? '__Q' : ''); }
+  function isMain(){ if(S.mode === 'c') return false; if(isMulti(S.uid)) return true; return S.vf === 'M' && !(S.uid === 'global_etf' && S.vu === 'US'); }
   function cur(){ var D = S.D[dk(S.uid)]; return D ? D.models.filter(function(m){ return m.id === S.id; })[0] : null; }
   function money(v, D){ if(!ok(v)) return '–'; var s = D.currency === 'INR' ? '₹' : '$'; return (v < 0 ? '-' : '') + s + Math.abs(Math.round(v)).toLocaleString(D.currency === 'INR' ? 'en-IN' : 'en-US'); }
   function tag(m){ var t = ''; if(m.ml) t += '<span class="qp-ml">ML</span>'; if(m.level === 'Multi-Asset') return t + '<span class="qp-only">multi-asset</span>'; if(m.uni.length === 1) t += '<span class="qp-only">' + (m.uni[0] === 'stocks' ? 'stocks only' : '') + '</span>'; else if(m.uni.indexOf('stocks') < 0) t += '<span class="qp-only">ETF only</span>'; return t; }
@@ -6839,20 +6844,22 @@ nav.tabs button{flex:0 0 auto;}
   // ---------- render ----------
   function render(){
     var D = S.D[dk(S.uid)];
+    $('qp-ttl').textContent = S.mode === 'c' ? 'Contrarian quant models' : 'Quant scan';
+    if(S.mode === 'c') $('qp-var').innerHTML = '<span class="al-note">Contrarian models buy what has been sold: short-term losers, oversold dips, deep drawdowns, long-term losers and volume capitulation, plus machine-learning versions. All are long-only, rebalanced at every month-end, costs included. Pick a model in the list, then compare them in the table below.</span>'; else
     if(isMulti(S.uid)) $('qp-var').innerHTML = '<span class="al-note">Multi-asset models rotate stocks at each quarter-end and check the asset mix every day. Cash, gold and debt are real ETFs in the back-test.</span>'; else
     $('qp-var').innerHTML = '<span class="ps-lab">Rebalance</span>' + [['M', 'Monthly'], ['Q', 'Quarterly']].map(function(x){ return '<button type="button" class="echip" data-vf="' + x[0] + '" aria-pressed="' + (S.vf === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>'; }).join('') +
       (S.uid === 'global_etf' ? '<span class="ps-lab" style="margin-left:14px;">ETFs</span>' + [['ALL', 'All global ETFs'], ['US', 'US-listed only']].map(function(x){ return '<button type="button" class="echip" data-vu="' + x[0] + '" aria-pressed="' + (S.vu === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>'; }).join('') : '') +
       '<span class="al-note" style="margin-left:10px;">Each choice is a separate full back-test, so you can compare them.</span>';
-    $('qp-uni').innerHTML = UNI.map(function(u){ var al = S.A[u.k]; var nn = al ? al.recent.length : 0; return '<button type="button" class="echip" data-u="' + u.k + '" aria-pressed="' + (S.uid === u.k ? 'true' : 'false') + '">' + u.l + (nn ? '<span class="qp-dot">' + nn + '</span>' : '') + '</button>'; }).join('');
-    if(!D){ $('qp-msg').hidden = false; $('qp-msg').textContent = D === null ? 'No data yet for this choice - run the "Update quant portfolio" workflow in GitHub → Actions (it builds the monthly, quarterly, US-only and multi-asset versions).' : 'Loading…'; $('qp-body').hidden = true; $('qp-asof').textContent = ''; return; }
+    $('qp-uni').innerHTML = UL().map(function(u){ var al = S.mode === 'c' ? null : S.A[u.k]; var nn = al ? al.recent.length : 0; return '<button type="button" class="echip" data-u="' + u.k + '" aria-pressed="' + (S.uid === u.k ? 'true' : 'false') + '">' + u.l + (nn ? '<span class="qp-dot">' + nn + '</span>' : '') + '</button>'; }).join('');
+    if(!D){ $('qp-msg').hidden = false; $('qp-msg').textContent = D === null ? 'No data yet for this choice - run the "Update quant portfolio" workflow in GitHub → Actions (it builds the monthly, quarterly, US-only, multi-asset and contrarian versions).' : 'Loading…'; $('qp-body').hidden = true; $('qp-asof').textContent = ''; return; }
     $('qp-msg').hidden = true; $('qp-body').hidden = false;
     $('qp-asof').textContent = ' · prices to ' + D.asof + ' · updated ' + D.updated;
     if(!cur()) S.id = D.models[0].id;
     var m = cur();
     var sel = '';
-    LEVELS.forEach(function(lv){
+    LV().forEach(function(lv){
       var ms = D.models.filter(function(x){ return x.level === lv; });
-      if(ms.length) sel += '<optgroup label="' + lv + '">' + ms.map(function(x){ return '<option value="' + x.id + '"' + (x.id === S.id ? ' selected' : '') + '>' + esc(x.name) + (x.level === 'Multi-Asset' ? '' : (x.uni.length < 3 ? (x.uni.indexOf('stocks') < 0 ? '  [ETF only]' : '  [stocks only]') : '')) + '</option>'; }).join('') + '</optgroup>';
+      if(ms.length) sel += '<optgroup label="' + lv + '">' + ms.map(function(x){ return '<option value="' + x.id + '"' + (x.id === S.id ? ' selected' : '') + '>' + esc(x.name) + (x.level === 'Multi-Asset' || x.level === 'Contrarian' ? '' : (x.uni.length < 3 ? (x.uni.indexOf('stocks') < 0 ? '  [ETF only]' : '  [stocks only]') : '')) + '</option>'; }).join('') + '</optgroup>';
     });
     $('qp-model').innerHTML = sel;
     $('qp-lvl').textContent = m.level + ' · ' + m.stats.years + ' yrs tested · since ' + m.start;
@@ -6952,7 +6959,7 @@ nav.tabs button{flex:0 0 auto;}
     var b = $('qp-mlbox');
     if(!m.mlinfo){ b.hidden = true; return; }
     var i = m.mlinfo, mxv = Math.max.apply(null, Object.keys(i.imp || {}).map(function(k){ return i.imp[k]; }).concat([1]));
-    var names = {m1:'1-month return', m3:'3-month return', m6_1:'6-1 month momentum', m12_1:'12-1 month momentum', vol3:'3-month volatility', vol12:'12-month volatility', beta:'Beta vs benchmark', dd:'Distance from 52-week high', d200:'Distance from 200-day average', rv:'Return / volatility', vchg:'Volume trend', ex12:'12-1 month return vs Nifty 500', ex6:'6-1 month return vs Nifty 500', rsd:'Relative strength vs its 200-day average', dsd:'120-day downside volatility', vol60:'60-day volatility', tv20:'20-day traded value'};
+    var names = {m1:'1-month return', m3:'3-month return', m6_1:'6-1 month momentum', m12_1:'12-1 month momentum', vol3:'3-month volatility', vol12:'12-month volatility', beta:'Beta vs benchmark', dd:'Distance from 52-week high', d200:'Distance from 200-day average', rv:'Return / volatility', vchg:'Volume trend', rsi14:'RSI (14-day)', z20:'20-day z-score (Bollinger)', m36_12:'3-year return (excl. last year)', lo52:'Distance above 52-week low', volspike:'Volume spike (5-day vs 60-day)', m1:'1-month return', m3:'3-month return', dd:'Drawdown from 52-week high', d200:'Distance from 200-day average', vol3:'3-month volatility', vol12:'12-month volatility', ex12:'12-1 month return vs Nifty 500', ex6:'6-1 month return vs Nifty 500', rsd:'Relative strength vs its 200-day average', dsd:'120-day downside volatility', vol60:'60-day volatility', tv20:'20-day traded value'};
     b.hidden = false;
     b.innerHTML = '<h5>Machine-learning diagnostics <span class="al-sub">' + esc(i.engine) + ' · walk-forward (never trained on data from the future)</span></h5>' +
       '<div class="bwl-stats"><div class="mtile"><div class="k">Information coefficient</div><div class="v" style="font-size:20px;">' + (ok(i.ic) ? i.ic : '–') + '</div><div class="d">rank-correlation of prediction vs next month (above 0.03 is useful)</div></div>' +
@@ -7069,7 +7076,16 @@ nav.tabs button{flex:0 0 auto;}
     P.addEventListener('input', function(e){ if(e.target.id === 'qp-q'){ S.q = e.target.value; txTab(S.D[dk(S.uid)], cur()); } });
     load(S.uid);
   }
-  document.querySelectorAll('.rs-subnav button[data-rsub="quant"]').forEach(function(b){ b.addEventListener('click', function(){ if(!S.started){ S.started = true; init(); } }); });
+  function setMode(m){
+    var host = document.getElementById(m === 'c' ? 'rs-sub-contrarian' : 'rs-sub-quant'), P = $('panel-quant');
+    if(P.parentNode !== host) host.appendChild(P);
+    var changed = S.mode !== m;
+    if(changed){ S.mode = m; S.uid = 'stocks'; S.id = null; S.ovl = []; S.txN = 200; S.q = ''; S.act = 'ALL'; }
+    if(!S.started){ S.started = true; init(); }
+    else if(changed){ load(S.uid); }
+  }
+  document.querySelectorAll('.rs-subnav button[data-rsub="quant"]').forEach(function(b){ b.addEventListener('click', function(){ setMode('std'); }); });
+  document.querySelectorAll('.rs-subnav button[data-rsub="contrarian"]').forEach(function(b){ b.addEventListener('click', function(){ setMode('c'); }); });
   alerts();
 })();
 
