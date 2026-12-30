@@ -1,0 +1,1 @@
+{"file":"quant_alerts_india_etf.json","meta":{"id":"india_etf","label":"Indian ETFs","asof":"2026-12-28","next_rebal":"2026-12-31","recent":[],"pending":17},"keys":{"id":"str(9)","label":"str(11)","asof":"str(10)","next_rebal":"str(10)","recent":"list(0)","pending":"int"}}
