@@ -1,0 +1,48 @@
+name: Update RH AI Agent data
+
+on:
+  schedule:
+    - cron: "30 2 * * 1-6"       # 8:00 AM IST, Mon-Sat: rebuild agent data AND write the morning brief
+    - cron: "30 15 * * 1-5"      # 9:00 PM IST, Mon-Fri: refresh agent data after the evening scans (no new brief)
+  workflow_dispatch:             # run it by hand from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: agent.yml
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build the compact data files the agent reads
+        run: python agent/build_agent_data.py
+      - name: Write the morning brief
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '30 2 * * 1-6'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python agent/brief.py
+      - name: Commit results
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "actions@github.com"
+          mkdir -p /tmp/keep && rm -rf /tmp/keep/* && cp -r data/agent /tmp/keep/agent
+          git add data/agent
+          git diff --staged --quiet || git commit -q -m "Update RH AI Agent data"
+          for attempt in 1 2 3 4 5; do
+            git push && break
+            echo "Push attempt $attempt failed - taking the latest main and re-applying..."
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            rm -rf data/agent && cp -r /tmp/keep/agent data/agent
+            git add data/agent
+            git diff --staged --quiet || git commit -q -m "Update RH AI Agent data"
+            sleep 5
+          done
