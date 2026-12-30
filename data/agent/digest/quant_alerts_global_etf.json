@@ -1,1 +1,1 @@
-{"file":"quant_alerts_global_etf.json","meta":{"id":"global_etf","label":"Global ETFs","asof":"2026-12-29","next_rebal":"2026-12-31","recent":[],"pending":25},"keys":{"id":"str(10)","label":"str(11)","asof":"str(10)","next_rebal":"str(10)","recent":"list(0)","pending":"int"}}
+{"file":"quant_alerts_global_etf.json","meta":{"id":"global_etf","label":"Global ETFs","asof":"2026-12-30","next_rebal":"2026-12-31","recent":[],"pending":25},"keys":{"id":"str(10)","label":"str(11)","asof":"str(10)","next_rebal":"str(10)","recent":"list(0)","pending":"int"}}
