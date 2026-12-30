@@ -251,6 +251,7 @@ footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); font
   <button role="tab" aria-selected="false" data-panel="ratio" hidden style="display:none">Ratio</button>
   <button role="tab" aria-selected="false" data-panel="alloc">Index Allocation Analysis</button>
   <button role="tab" aria-selected="false" data-panel="rhgo">RH Global Opportunities</button>
+  <button role="tab" aria-selected="false" data-panel="agent">RH AI Agent</button>
 </nav>
 
 <style id="rhgo-css">
@@ -1460,6 +1461,536 @@ body.rg-present #panel-rhgo .rg-body{padding:34px 56px 10px;} body.rg-present #p
     </div>
   </div>
 </section>
+<section class="panel" id="panel-agent">
+<style id="agent-css">
+#panel-agent .ag-head{display:flex; justify-content:space-between; align-items:flex-end; gap:14px; flex-wrap:wrap; margin:0 0 14px;}
+#panel-agent .ag-head h2{margin:0; font-size:24px; letter-spacing:.01em;}
+#panel-agent .ag-head h2 span{color:var(--saffron);}
+#panel-agent .ag-head p{margin:4px 0 0; color:var(--ink-soft); font-size:13px;}
+#panel-agent .ag-stat{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--ink-soft);}
+#panel-agent .ag-dot{width:9px; height:9px; border-radius:50%; background:var(--muted);}
+#panel-agent .ag-dot.on{background:var(--good);} #panel-agent .ag-dot.off{background:var(--bad);}
+#panel-agent button.ag-b{background:var(--surface-2); color:var(--ink); border:1px solid var(--line-strong); border-radius:8px; padding:6px 11px; font-size:12.5px; cursor:pointer; font-family:inherit;}
+#panel-agent button.ag-b:hover{border-color:var(--saffron);}
+#panel-agent button.ag-b.pri{background:var(--saffron); border-color:var(--saffron); color:#1a1200; font-weight:600;}
+#panel-agent .ag-grid{display:grid; grid-template-columns:minmax(300px,2fr) minmax(0,3fr); gap:14px; align-items:start;}
+@media (max-width:980px){ #panel-agent .ag-grid{grid-template-columns:minmax(0,1fr);} }
+#panel-agent .ag-card,#panel-agent .ag-msg,#panel-agent .ag-grid>*{min-width:0;}
+#panel-agent .ag-in textarea{min-width:0;}
+@media (max-width:600px){ #panel-agent .ag-msg{max-width:100%;} #panel-agent .ag-msg.a{width:100%;} #panel-agent .ag-card{padding:12px;} #panel-agent .ag-log{height:55vh;} }
+#panel-agent .ag-card{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px;}
+#panel-agent .ag-card h3{margin:0 0 8px; font-size:12px; letter-spacing:.09em; text-transform:uppercase; color:var(--ink-soft); font-weight:600; display:flex; justify-content:space-between; gap:8px; align-items:center;}
+#panel-agent .ag-tag{font-size:10.5px; letter-spacing:.04em; text-transform:none; padding:2px 7px; border-radius:99px; border:1px solid var(--line-strong); color:var(--ink-soft);}
+#panel-agent .ag-tag.ai{border-color:var(--saffron); color:var(--saffron);}
+#panel-agent .ag-brief .hl{font-size:17px; line-height:1.35; font-weight:600; margin:2px 0 8px;}
+#panel-agent .ag-brief .rg{font-size:13px; color:var(--ink-soft); margin:0 0 10px;}
+#panel-agent .ag-brief h4{margin:12px 0 4px; font-size:13px; color:var(--saffron);}
+#panel-agent .ag-brief ul{margin:0; padding-left:18px; font-size:13px; line-height:1.55;}
+#panel-agent .ag-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+#panel-agent .ag-chip{background:var(--surface-2); border:1px solid var(--line-strong); color:var(--ink); border-radius:99px; padding:4px 10px; font-size:12px; cursor:pointer; font-family:inherit; text-align:left;}
+#panel-agent .ag-chip:hover{border-color:var(--saffron); color:var(--saffron);}
+#panel-agent .ag-chip small{color:var(--muted); margin-left:4px;}
+#panel-agent .ag-note{font-size:12px; color:var(--muted); margin-top:10px; line-height:1.5;}
+#panel-agent .ag-log{height:min(60vh,560px); overflow-y:auto; padding:4px 2px 8px; display:flex; flex-direction:column; gap:12px;}
+#panel-agent .ag-msg{max-width:94%; font-size:13.5px; line-height:1.55; border-radius:12px; padding:9px 13px; word-wrap:break-word;}
+#panel-agent .ag-msg.u{align-self:flex-end; background:var(--saffron); color:#1a1200; white-space:pre-wrap;}
+#panel-agent .ag-msg.a{align-self:flex-start; background:var(--surface-2); border:1px solid var(--line); width:94%;}
+#panel-agent .ag-msg.a p{margin:0 0 8px;} #panel-agent .ag-msg.a p:last-child{margin-bottom:0;}
+#panel-agent .ag-msg.a h4,#panel-agent .ag-msg.a h5{margin:10px 0 4px; font-size:14px; color:var(--saffron);}
+#panel-agent .ag-msg.a ul,#panel-agent .ag-msg.a ol{margin:2px 0 8px; padding-left:20px;}
+#panel-agent .ag-msg.a code{background:var(--surface-3); padding:1px 5px; border-radius:4px; font-size:12px;}
+#panel-agent .ag-msg.a pre{background:var(--surface-3); padding:8px 10px; border-radius:8px; overflow:auto; font-size:12px;}
+#panel-agent .ag-msg.a .tw{overflow-x:auto; margin:4px 0 8px;}
+#panel-agent .ag-msg.a table{border-collapse:collapse; font-size:12.5px; width:auto;}
+#panel-agent .ag-msg.a th,#panel-agent .ag-msg.a td{border:1px solid var(--line-strong); padding:4px 8px; text-align:left; white-space:nowrap;}
+#panel-agent .ag-msg.a th{background:var(--surface-3);}
+#panel-agent .ag-tools{font-size:11.5px; color:var(--muted); margin:0 0 6px; display:flex; flex-wrap:wrap; gap:4px 10px;}
+#panel-agent .ag-tools span{background:var(--surface-3); border-radius:6px; padding:1px 7px;}
+#panel-agent .ag-act{margin-top:6px; display:flex; gap:6px;}
+#panel-agent .ag-act button{background:none; border:0; color:var(--muted); font-size:11.5px; cursor:pointer; padding:0; font-family:inherit;} #panel-agent .ag-act button:hover{color:var(--saffron);}
+#panel-agent .ag-in{display:flex; gap:8px; margin-top:8px; align-items:flex-end;}
+#panel-agent .ag-in textarea{flex:1; resize:none; min-height:44px; max-height:140px; background:var(--surface-2); color:var(--ink); border:1px solid var(--line-strong); border-radius:10px; padding:10px 12px; font-family:inherit; font-size:13.5px; line-height:1.4;}
+#panel-agent .ag-in textarea:focus{outline:none; border-color:var(--saffron);}
+#panel-agent .ag-bar{display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;}
+#panel-agent .ag-bar label{font-size:12px; color:var(--ink-soft); display:flex; align-items:center; gap:6px;}
+#panel-agent select,#panel-agent input.ag-i{background:var(--surface-2); color:var(--ink); border:1px solid var(--line-strong); border-radius:8px; padding:6px 8px; font-size:12.5px; font-family:inherit;}
+#panel-agent .ag-modal{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:9999; padding:16px;}
+#panel-agent .ag-modal.show{display:flex;}
+#panel-agent .ag-box{background:var(--surface); border:1px solid var(--line-strong); border-radius:14px; padding:18px 20px; width:min(520px,100%); max-height:90vh; overflow:auto;}
+#panel-agent .ag-box h3{margin:0 0 12px; font-size:16px; text-transform:none; letter-spacing:0; color:var(--ink);}
+#panel-agent .ag-box label{display:block; font-size:12px; color:var(--ink-soft); margin:10px 0 4px;}
+#panel-agent .ag-box input.ag-i{width:100%;}
+#panel-agent .ag-typing{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--saffron); animation:agp 1s infinite;}
+@keyframes agp{0%,100%{opacity:.25}50%{opacity:1}}
+</style>
+
+<div class="ag-head">
+  <div>
+    <h2>RH <span>AI Agent</span></h2>
+    <p>Ask your own scanners, models and portfolios. It reads only what you have built, and says when something is missing or old.</p>
+  </div>
+  <div class="ag-stat"><span class="ag-dot" id="ag-dot"></span><span id="ag-stat">Not connected</span><button type="button" class="ag-b" id="ag-set">Settings</button></div>
+</div>
+
+<div class="ag-grid">
+  <div class="ag-card ag-brief" id="ag-brief"><h3>Morning brief</h3><div class="ag-note">Loading ...</div></div>
+
+  <div class="ag-card">
+    <div class="ag-bar">
+      <h3 style="margin:0">Ask the agent</h3>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <label>Mode <select id="ag-model"><option value="gemini-3-flash-preview">Fast (Gemini 3 Flash)</option><option value="gemini-3.1-pro-preview">Deep (Gemini 3.1 Pro)</option></select></label>
+        <button type="button" class="ag-b" id="ag-new">New chat</button>
+      </div>
+    </div>
+    <div class="ag-chips" id="ag-quick"></div>
+    <div class="ag-log" id="ag-log" aria-live="polite"></div>
+    <div class="ag-in"><textarea id="ag-q" rows="1" placeholder="Ask about a stock, a sector, a model, a portfolio ...  (Enter to send, Shift+Enter for a new line)"></textarea><button type="button" class="ag-b pri" id="ag-send">Send</button></div>
+    <div class="ag-note">Answers come only from your data files (built <span id="ag-built">?</span>). Internal research aid, not advice for clients. Check numbers before using them.</div>
+  </div>
+</div>
+
+<div class="ag-modal" id="ag-modal"><div class="ag-box">
+  <h3>Connect the agent</h3>
+  <div class="ag-note" style="margin-top:-6px">One-time. Saved only in this browser.</div>
+  <label for="ag-url">Worker address (from Cloudflare)</label>
+  <input class="ag-i" id="ag-url" placeholder="https://rh-agent.yourname.workers.dev" autocomplete="off">
+  <label for="ag-tok">Access token (the password you set in Cloudflare)</label>
+  <input class="ag-i" id="ag-tok" type="password" placeholder="your AGENT_TOKEN" autocomplete="off">
+  <div id="ag-test" class="ag-note" style="min-height:18px"></div>
+  <div style="display:flex; gap:8px; margin-top:12px; justify-content:flex-end;">
+    <button type="button" class="ag-b" id="ag-cancel">Close</button>
+    <button type="button" class="ag-b" id="ag-try">Test</button>
+    <button type="button" class="ag-b pri" id="ag-save">Save</button>
+  </div>
+</div></div>
+
+<script>
+(function(){
+  var BASE = 'data/agent/';
+  var cfg = {url:'', token:'', model:'gemini-3-flash-preview'};
+  try{ var s = JSON.parse(localStorage.getItem('rh-agent-cfg')||'{}'); for(var k in s) cfg[k] = s[k]; }catch(e){}
+  var $ = function(id){ return document.getElementById(id); };
+  var history = [];   // [{role, content:text}] - only the final texts are kept between questions
+  try{ history = JSON.parse(localStorage.getItem('rh-agent-hist')||'[]'); }catch(e){ history = []; }
+  var busy = false, started = false;
+
+  // ---------------------------------------------------------------- data loading (cached per page visit)
+  var CACHE = {};
+  function getJSON(name){
+    if(!CACHE[name]){
+      CACHE[name] = fetch(BASE + name, {cache:'no-cache'}).then(function(r){ if(!r.ok) throw new Error(name + ' not found (' + r.status + ')'); return r.json(); });
+      CACHE[name].catch(function(){ delete CACHE[name]; });
+    }
+    return CACHE[name];
+  }
+  function rowsOf(S){ if(!S._idx){ S._idx = {}; S.columns.forEach(function(c, i){ S._idx[c] = i; }); } return S; }
+  function loadScreen(u){ return getJSON('screen_' + u + '.json').then(rowsOf); }
+
+  // ---------------------------------------------------------------- tools the model can call
+  var TOOLS = [
+    {name:'list_datasets', description:'List every data file in the site (name, size, as-of date, what it is). Optional text filter on name/description. Use to discover what exists, including newly added datasets.',
+      input_schema:{type:'object', properties:{filter:{type:'string'}}}},
+    {name:'dataset_digest', description:'Short look at any data file: its fields, row count, columns and a few sample rows. Use for datasets that are not in the screen tables.',
+      input_schema:{type:'object', properties:{file:{type:'string', description:'file name, e.g. rrg_stocks.json'}}, required:['file']}},
+    {name:'universe_columns', description:'Describe every column of a screen table (what it means). Call before screening if unsure of a column name.',
+      input_schema:{type:'object', properties:{universe:{type:'string', enum:['stocks','india_etf','global_etf']}}, required:['universe']}},
+    {name:'screen', description:'Filter and sort one universe (one row per symbol, ~60 columns of fundamentals, relative strength, COT, RRG, Mansfield, Dorsey-Wright, Dow trend, breakouts, patterns, Quant Scan membership). Use for any "which stocks/ETFs have ..." question. Operators: > >= < <= == != contains in is_null not_null. Returns the total match count and up to `limit` rows.',
+      input_schema:{type:'object', properties:{
+        universe:{type:'string', enum:['stocks','india_etf','global_etf']},
+        filters:{type:'array', items:{type:'object', properties:{col:{type:'string'}, op:{type:'string'}, value:{type:'string', description:'number as digits, text, or for op in a comma-separated list'}}, required:['col','op']}},
+        sort_by:{type:'string'}, descending:{type:'boolean'}, limit:{type:'integer'}, columns:{type:'array', items:{type:'string'}}}, required:['universe']}},
+    {name:'stock_card', description:'Everything known about one or more symbols (stock or ETF) across all scanners. Pass symbols without .NS. If a symbol is not found, similar names are suggested.',
+      input_schema:{type:'object', properties:{symbols:{type:'array', items:{type:'string'}}, universe:{type:'string', enum:['stocks','india_etf','global_etf']}}, required:['symbols']}},
+    {name:'get_models', description:'Quant Scan model library. No arguments = list every model file and its models with CAGR / max drawdown / Sharpe / turnover. With file (e.g. stocks, stocks__Q, global_etf__US, multi_in, multi_us) = its models; with file and model_id = full detail: stats, rules, holdings, pending changes, multi-asset regime and mix.',
+      input_schema:{type:'object', properties:{file:{type:'string'}, model_id:{type:'string'}}}},
+    {name:'get_portfolio', description:'Model portfolios: long_term, short_term, stocks_cot_rs, india_etf, global_etf, nifty500_original, global_model_v9, rh_global_opportunities. No name = list them. Returns metrics, open positions, signals, plan, trades.',
+      input_schema:{type:'object', properties:{name:{type:'string'}}}},
+    {name:'get_market', description:'Market snapshot: index trend and 60-day volatility regime (14% line), breadth (% above 200-day), new highs/lows, sector RRG quadrants, DW Quant index leaders, live macro (VIX, USDINR, Brent), signal counts.',
+      input_schema:{type:'object', properties:{}}},
+    {name:'get_brief', description:'Latest morning brief and the facts it was written from, plus recent headlines (history).',
+      input_schema:{type:'object', properties:{}}}
+  ];
+  var TOOL_LABEL = {list_datasets:'listing datasets', dataset_digest:'reading dataset', universe_columns:'checking columns', screen:'screening', stock_card:'stock card', get_models:'Quant Scan models', get_portfolio:'model portfolio', get_market:'market snapshot', get_brief:'morning brief'};
+
+  function cut(o, n){ var s = JSON.stringify(o); if(s.length > n) s = s.slice(0, n) + ' ...[cut: ask a narrower question]'; return s; }
+  function num(v){ if(typeof v === 'number') return v; var n = parseFloat(v); return isNaN(n) ? v : n; }
+
+  var RUN = {
+    list_datasets: function(a){ return getJSON('catalog.json').then(function(c){
+      var f = (a.filter || '').toLowerCase();
+      var files = c.files.filter(function(x){ return !f || x.file.toLowerCase().indexOf(f) >= 0 || (x.describe || '').toLowerCase().indexOf(f) >= 0; });
+      return {built: c.built, problems: c.problems, count: files.length, files: files.slice(0, 120).map(function(x){ return {file:x.file, kb:x.kb, asof:x.asof, rows:x.rows, what:x.describe}; })};
+    }); },
+    dataset_digest: function(a){ return getJSON('digest/' + String(a.file||'').replace(/[^A-Za-z0-9_.\-]/g,'')).then(function(d){ return d; }); },
+    universe_columns: function(a){ return loadScreen(a.universe).then(function(S){ return {universe:a.universe, built:S.built, symbols:S.rows.length, columns:S.col_desc}; }); },
+    screen: function(a){ return loadScreen(a.universe).then(function(S){
+      var I = S._idx, rows = S.rows, F = a.filters || [], bad = [];
+      F.forEach(function(f){ if(!(f.col in I)) bad.push(f.col); });
+      if(bad.length) return {error:'Unknown column(s): ' + bad.join(', '), available: S.columns};
+      var out = rows.filter(function(r){ return F.every(function(f){
+        var v = r[I[f.col]], t = f.value, op = f.op;
+        if(op === 'is_null') return v === null || v === undefined;
+        if(op === 'not_null') return v !== null && v !== undefined;
+        if(v === null || v === undefined) return false;
+        if(op === 'contains') return String(v).toLowerCase().indexOf(String(t).toLowerCase()) >= 0;
+        if(op === 'in') return (Array.isArray(t) ? t : String(t).split(',')).map(function(x){ return String(x).trim().toLowerCase(); }).indexOf(String(v).toLowerCase()) >= 0;
+        if(typeof v === 'string' && typeof num(t) !== 'number'){ var x = v.toLowerCase(), y = String(t).toLowerCase(); return op === '==' ? x === y : op === '!=' ? x !== y : false; }
+        var n = typeof v === 'number' ? v : parseFloat(v), m = num(t);
+        if(typeof m !== 'number' || isNaN(n)) return op === '!=' ? String(v) !== String(t) : (op === '==' ? String(v).toLowerCase() === String(t).toLowerCase() : false);
+        return op === '>' ? n > m : op === '>=' ? n >= m : op === '<' ? n < m : op === '<=' ? n <= m : op === '==' ? n === m : op === '!=' ? n !== m : false;
+      }); });
+      var total = out.length;
+      if(a.sort_by){
+        if(!(a.sort_by in I)) return {error:'Unknown sort column ' + a.sort_by, available:S.columns};
+        var k = I[a.sort_by], d = a.descending === false ? 1 : -1;
+        out = out.slice().sort(function(x, y){ var p = x[k], q = y[k]; if(p == null && q == null) return 0; if(p == null) return 1; if(q == null) return -1; return p < q ? -d : p > q ? d : 0; });
+      }
+      var lim = Math.max(1, Math.min(a.limit || 25, 100));
+      var cols = (a.columns && a.columns.length) ? a.columns.filter(function(c){ return c in I; }) : [];
+      if(!cols.length){ cols = ['name']; F.forEach(function(f){ if(cols.indexOf(f.col) < 0) cols.push(f.col); }); if(a.sort_by && cols.indexOf(a.sort_by) < 0) cols.push(a.sort_by); ['cmp','rrg_quad','mcap_cr'].forEach(function(c){ if(c in I && cols.indexOf(c) < 0 && cols.length < 9) cols.push(c); }); }
+      cols = ['symbol'].concat(cols.filter(function(c){ return c !== 'symbol'; }));
+      return {universe:a.universe, data_built:S.built, matched:total, shown:Math.min(lim, total), columns:cols, rows:out.slice(0, lim).map(function(r){ return cols.map(function(c){ return r[I[c]]; }); })};
+    }); },
+    stock_card: function(a){
+      var syms = (a.symbols || []).map(function(s){ return String(s).toUpperCase().replace(/\.(NS|BO)$/,''); }).slice(0, 8);
+      var us = a.universe ? [a.universe] : ['stocks','india_etf','global_etf'];
+      return Promise.all(syms.map(function(s){
+        var ch = /^[A-Z]/.test(s) ? s[0] : '0';
+        return Promise.all(us.map(function(u){ return getJSON('cards_' + u + '_' + ch + '.json').then(function(m){ return m[s] ? {u:u, r:m[s]} : null; }, function(){ return null; }); })).then(function(hits){
+          hits = hits.filter(Boolean);
+          if(hits.length) return {symbol:s, found:hits.map(function(h){ var o = {universe:h.u}; for(var k in h.r) o[k] = h.r[k]; return o; })};
+          return Promise.all(us.map(loadScreen)).then(function(Ss){
+            var sug = [];
+            Ss.forEach(function(S, i){ var I = S._idx; S.rows.forEach(function(r){ if(sug.length < 8 && (String(r[I.name]||'').toUpperCase().indexOf(s) >= 0 || r[0].indexOf(s) === 0)) sug.push(us[i] + ':' + r[0] + ' (' + r[I.name] + ')'); }); });
+            return {symbol:s, found:[], note:'Not in the scanner or fundamentals data.', similar:sug};
+          });
+        });
+      })).then(function(r){ return {cards:r}; });
+    },
+    get_models: function(a){ return getJSON('models.json').then(function(M){
+      if(!a.file){
+        var o = {built:M.built, alerts:M.alerts, files:{}};
+        Object.keys(M.files).forEach(function(k){ var e = M.files[k]; o.files[k] = {label:e.label, asof:e.asof, next_rebal:e.next_rebal, models:Object.keys(e.models).map(function(id){ var m = e.models[id], s = m.stats || {}; return {id:id, name:m.name, level:m.level, cagr:s.cagr, maxdd:s.maxdd, sharpe:s.sharpe, turnover:s.turnover, curdd:s.curdd}; })}; });
+        return o;
+      }
+      var e = M.files[a.file]; if(!e) return {error:'No such file. Available: ' + Object.keys(M.files).join(', ')};
+      if(!a.model_id) return {file:a.file, label:e.label, asof:e.asof, next_rebal:e.next_rebal, bench:e.bench, models:Object.keys(e.models).map(function(id){ var m = e.models[id]; return {id:id, name:m.name, level:m.level, stats:m.stats}; })};
+      var m = e.models[a.model_id]; if(!m) return {error:'No such model. Available: ' + Object.keys(e.models).join(', ')};
+      return {file:a.file, asof:e.asof, next_rebal:e.next_rebal, bench:e.bench, model:m};
+    }); },
+    get_portfolio: function(a){ return getJSON('portfolios.json').then(function(P){
+      if(!a.name) return {built:P.built, portfolios:Object.keys(P.portfolios)};
+      return P.portfolios[a.name] || {error:'No such portfolio. Available: ' + Object.keys(P.portfolios).join(', ')};
+    }); },
+    get_market: function(){ return getJSON('market.json'); },
+    get_brief: function(){ return Promise.all([getJSON('brief.json'), getJSON('brief_history.json').catch(function(){ return []; })]).then(function(r){ var b = r[0]; return {generated:b.generated, headline:b.headline, regime:b.regime, sections:b.sections, watchlist:b.watchlist, check_first:b.check_first, caveats:b.caveats, facts:b.facts, recent_headlines:r[1].slice(-10)}; }); }
+  };
+
+  function runTool(name, input){
+    var fn = RUN[name];
+    if(!fn) return Promise.resolve({error:'Unknown tool ' + name});
+    return Promise.resolve().then(function(){ return fn(input || {}); }).then(function(r){ return cut(r, 38000); }, function(e){ return JSON.stringify({error:String(e && e.message || e)}); });
+  }
+
+  // ---------------------------------------------------------------- system prompt
+  function systemPrompt(){
+    var ist = new Date().toLocaleString('en-GB', {timeZone:'Asia/Kolkata', dateStyle:'full', timeStyle:'short'});
+    return [
+      {type:'text', text:
+'You are the RH AI Agent, a research assistant built into the Right Horizons screener site for Vishwas Shivananda, an equity technical analyst at Right Horizons Wealth Management (SEBI-registered, India). He manages long-only portfolios for HNI/UHNI clients (Indian stocks, Indian ETFs, global ETFs) and built every scanner and model on this site.\n' +
+'Now: ' + ist + ' IST.\n\n' +
+'HOW TO WORK\n' +
+'- Ground every answer in the tools. Look up the data before stating any number, date, symbol, rank or signal. Never invent or recall figures from memory.\n' +
+'- Always state the as-of date of the data you used. If a dataset is older than 2 trading days, say so. If something is not in the data (for example a stock missing from a scanner), say that plainly instead of guessing.\n' +
+'- He is not a coder. Use plain, direct words. Lead with the answer, then the evidence. Use a short table when comparing several names. Keep answers tight; offer to go deeper.\n' +
+'- Portfolios are long-only. Bearish evidence means avoid, reduce or exit, never short.\n' +
+'- You are an internal research aid. Do not present output as client advice or a guaranteed outcome. Back-tests are not forecasts; remind him of survivorship bias (today\'s index lists) when it matters.\n' +
+'- If a question needs a calculation across many names, use the screen tool rather than reading rows by eye. For a stock, call stock_card. For regime / market questions call get_market. For models call get_models. For portfolios call get_portfolio.\n' +
+'- Use as few tool calls as needed, and several in one turn when independent.\n' +
+'- Column names in screen must match exactly what universe_columns lists. If unsure, call universe_columns first. Never answer a screening question without calling screen.\n\n' +
+'WHAT THE SITE HAS (summary)\n' +
+'- Universes: Indian stocks (~3,200 NSE, scanners cover ~2,200), Indian ETFs (~100), global ETFs (~3,600).\n' +
+'- Signals per symbol: COT (Dow-swing trend flags daily/weekly/monthly, 1 = up), COTRS (turned up against benchmark), RRG (RS-Ratio and RS-Momentum vs Nifty 500 or Nasdaq; quadrants Leading / Weakening / Lagging / Improving), Mansfield RS and stage (2 = advance), Dorsey-Wright RS rank (0-100) and DW Quant (relative return 1M/3M/6M/12M, weighted 10/20/30/40), Dow-theory trend flips, breakouts (52-week high, all-time high, Bollinger, volume), chart patterns, buy watchlist score.\n' +
+'- Fundamentals: forward EPS / revenue growth, PE vs industry PE, fair value gap, analyst target upside, ROE / ROCE / margins / debt-equity.\n' +
+'- Quant Scan: a back-tested model library (levels Easy, Intermediate, Advanced, Machine Learning, Contrarian, Multi-Asset) run monthly (file suffix __Q = quarterly, __US = US-listed ETFs only). Multi-asset India models: Core-Satellite (8 core + 8 LightGBM + 4 loser-reversal stocks, regime-based equity/gold/debt/cash mix, rotated June and December in the low-churn version) and CatBoost Ranker. Regime lines: Nifty 500 above/below its 200-day average, 60-day volatility vs 14%, portfolio drawdown -5% / -8%.\n' +
+'- Model portfolios: long-term and short-term Nifty 500 portfolios (COT + relative strength), ETF portfolios, global ETF model (V9), and the RH Global Opportunities Fund.\n' +
+'- New datasets can appear at any time: call list_datasets to check, and dataset_digest to inspect one.\n\n' +
+'Today\'s morning brief and its facts are available through get_brief.'}
+    ];
+  }
+
+  // ---------------------------------------------------------------- Gemini format helpers
+  function gschema(x){
+    if(Array.isArray(x)) return x.map(gschema);
+    if(x && typeof x === 'object'){
+      var o = {};
+      for(var k in x){ o[k] = (k === 'type' && typeof x[k] === 'string') ? x[k].toUpperCase() : gschema(x[k]); }
+      return o;
+    }
+    return x;
+  }
+  var GTOOLS = [{functionDeclarations: TOOLS.map(function(t){
+    var d = {name:t.name, description:t.description};
+    if(t.input_schema && t.input_schema.properties && Object.keys(t.input_schema.properties).length) d.parameters = gschema(t.input_schema);
+    return d;
+  })}];
+  function toGemini(msgs){
+    return msgs.map(function(m){
+      var role = m.role === 'assistant' ? 'model' : 'user', parts = [];
+      if(typeof m.content === 'string') parts.push({text:m.content});
+      else (m.content || []).forEach(function(b){
+        if(b.type === 'text') parts.push({text:b.text});
+        else if(b.type === 'tool_use') parts.push(b.raw || {functionCall:{name:b.name, args:b.input || {}}});
+        else if(b.type === 'tool_result'){
+          var r = b.content; try{ r = JSON.parse(b.content); }catch(e){}
+          if(!r || typeof r !== 'object' || Array.isArray(r)) r = {result:r};
+          parts.push({functionResponse:{name:b.name, response:r}});
+        }
+      });
+      return {role:role, parts:parts};
+    });
+  }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function errText(t){
+    try{ var j = JSON.parse(t); if(Array.isArray(j)) j = j[0]; return (j.error && (j.error.message || j.error)) || t; }catch(e){ return t; }
+  }
+
+  // ---------------------------------------------------------------- streaming call through the Worker
+  function callGemini(messages, onText, onWait){
+    var req = {
+      systemInstruction:{parts:[{text:systemPrompt()[0].text}]},
+      contents:toGemini(messages), tools:GTOOLS,
+      generationConfig:{maxOutputTokens:8192, temperature:0.3}
+    };
+    var tries = 0;
+    function go(){
+      return fetch(cfg.url.replace(/\/+$/, '') + '/chat', {method:'POST', headers:{'Authorization':'Bearer ' + cfg.token, 'Content-Type':'application/json'}, body:JSON.stringify({model:cfg.model, request:req})}).then(function(r){
+        if(!r.ok) return r.text().then(function(t){
+          var m = errText(t);
+          if((r.status === 429 || r.status === 503) && tries < 3){
+            tries++; var w = [7000, 16000, 30000][tries - 1];
+            onWait && onWait('Gemini free limit - waiting ' + Math.round(w / 1000) + 's, then retrying');
+            return sleep(w).then(go);
+          }
+          if(r.status === 429) throw new Error('Gemini free limit reached (too many questions in a short time or for today). Wait a few minutes and try again, or pick the Fast model.');
+          throw new Error('Agent server said (' + r.status + '): ' + m);
+        });
+        var reader = r.body.getReader(), dec = new TextDecoder(), buf = '', blocks = [], stop = 'end', note = '';
+        function take(d){
+          if(d.error) throw new Error(errText(JSON.stringify(d)));
+          if(d.promptFeedback && d.promptFeedback.blockReason) note = 'Gemini blocked this request (' + d.promptFeedback.blockReason + ').';
+          var c = d.candidates && d.candidates[0]; if(!c) return;
+          ((c.content && c.content.parts) || []).forEach(function(p){
+            if(p.thought) return;
+            if(p.functionCall){ stop = 'tool_use'; blocks.push({type:'tool_use', id:'g' + blocks.length, name:p.functionCall.name, input:p.functionCall.args || {}, raw:p}); }
+            else if(typeof p.text === 'string' && p.text){
+              var last = blocks[blocks.length - 1];
+              if(last && last.type === 'text') last.text += p.text; else blocks.push({type:'text', text:p.text});
+              onText && onText(blocks);
+            }
+          });
+          if(c.finishReason && c.finishReason !== 'STOP' && c.finishReason !== 'MAX_TOKENS' && !blocks.length) note = 'Gemini stopped (' + c.finishReason + ').';
+          if(c.finishReason === 'MAX_TOKENS' && !blocks.length) note = 'Gemini ran out of room before answering. Try a narrower question.';
+        }
+        function pump(){
+          return reader.read().then(function(x){
+            if(x.done){
+              buf += dec.decode();
+              buf.split('\n').forEach(function(l){ if(l.indexOf('data:') === 0){ try{ take(JSON.parse(l.slice(5))); }catch(e){ if(e.message && e.message.indexOf('Unexpected') < 0) throw e; } } });
+              if(!blocks.length && note) blocks.push({type:'text', text:note});
+              return {blocks:blocks, stop:stop};
+            }
+            buf += dec.decode(x.value, {stream:true}).replace(/\r\n/g, '\n');
+            var i;
+            while((i = buf.indexOf('\n\n')) >= 0){
+              var ev = buf.slice(0, i); buf = buf.slice(i + 2);
+              var line = ev.split('\n').filter(function(l){ return l.indexOf('data:') === 0; })[0];
+              if(!line) continue;
+              var d; try{ d = JSON.parse(line.slice(5)); }catch(e){ continue; }
+              take(d);
+            }
+            return pump();
+          });
+        }
+        return pump();
+      });
+    }
+    return go();
+  }
+
+  // ---------------------------------------------------------------- markdown (small, safe)
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function inl(s){ s = esc(s); s = s.replace(/`([^`]+)`/g,'<code>$1</code>'); s = s.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g,'$1<i>$2</i>'); return s; }
+  function md(t){
+    var L = String(t).replace(/\r/g,'').split('\n'), o = [], i = 0, para = [];
+    function flush(){ if(para.length){ o.push('<p>' + para.map(inl).join('<br>') + '</p>'); para = []; } }
+    while(i < L.length){
+      var l = L[i];
+      if(/^```/.test(l)){ flush(); var c = []; i++; while(i < L.length && !/^```/.test(L[i])) c.push(L[i++]); i++; o.push('<pre>' + esc(c.join('\n')) + '</pre>'); continue; }
+      if(/^\s*\|/.test(l) && i + 1 < L.length && /^\s*\|?[\s:\-|]+\|[\s:\-|]*$/.test(L[i+1])){
+        flush();
+        var cells = function(x){ return x.trim().replace(/^\||\|$/g,'').split('|').map(function(c){ return c.trim(); }); };
+        var hd = cells(l); i += 2; var rs = [];
+        while(i < L.length && /^\s*\|/.test(L[i])){ rs.push(cells(L[i])); i++; }
+        o.push('<div class="tw"><table><thead><tr>' + hd.map(function(h){ return '<th>' + inl(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + rs.map(function(r){ return '<tr>' + r.map(function(c){ return '<td>' + inl(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+        continue;
+      }
+      var h = l.match(/^(#{1,4})\s+(.*)$/);
+      if(h){ flush(); o.push('<h4>' + inl(h[2]) + '</h4>'); i++; continue; }
+      if(/^\s*([-*•])\s+/.test(l)){ flush(); var li = []; while(i < L.length && /^\s*([-*•])\s+/.test(L[i])) li.push('<li>' + inl(L[i++].replace(/^\s*([-*•])\s+/,'')) + '</li>'); o.push('<ul>' + li.join('') + '</ul>'); continue; }
+      if(/^\s*\d+[.)]\s+/.test(l)){ flush(); var ol = []; while(i < L.length && /^\s*\d+[.)]\s+/.test(L[i])) ol.push('<li>' + inl(L[i++].replace(/^\s*\d+[.)]\s+/,'')) + '</li>'); o.push('<ol>' + ol.join('') + '</ol>'); continue; }
+      if(/^\s*$/.test(l)){ flush(); i++; continue; }
+      para.push(l); i++;
+    }
+    flush(); return o.join('');
+  }
+
+  // ---------------------------------------------------------------- chat UI
+  var log = $('ag-log');
+  function scroll(){ log.scrollTop = log.scrollHeight; }
+  function addUser(t){ var d = document.createElement('div'); d.className = 'ag-msg u'; d.textContent = t; log.appendChild(d); scroll(); }
+  function addAssistant(){
+    var d = document.createElement('div'); d.className = 'ag-msg a';
+    d.innerHTML = '<div class="ag-tools"></div><div class="ag-body"><span class="ag-typing"></span></div><div class="ag-act"></div>';
+    log.appendChild(d); scroll(); return d;
+  }
+  function renderAnswer(d, text, done){
+    d.querySelector('.ag-body').innerHTML = md(text) + (done ? '' : ' <span class="ag-typing"></span>');
+    if(done){ var a = d.querySelector('.ag-act'); a.innerHTML = '<button type="button">Copy</button>'; a.firstChild.onclick = function(){ try{ navigator.clipboard.writeText(text); this.textContent = 'Copied'; }catch(e){} }; }
+  }
+  function addNote(t){ var d = document.createElement('div'); d.className = 'ag-note'; d.textContent = t; log.appendChild(d); scroll(); }
+
+  function ask(text){
+    text = (text || '').trim();
+    if(!text || busy) return;
+    if(!cfg.url || !cfg.token){ openSettings('Add the Worker address and token first.'); return; }
+    busy = true; $('ag-send').disabled = true;
+    addUser(text);
+    var bubble = addAssistant(), toolsEl = bubble.querySelector('.ag-tools');
+    var msgs = history.slice(-12).map(function(m){ return {role:m.role, content:m.content}; });
+    msgs.push({role:'user', content:text});
+    var finalText = '', round = 0, raf = 0;
+    function step(){
+      round++;
+      if(round > 9) return Promise.reject(new Error('Too many lookups in one question. Try a narrower question.'));
+      var thisText = '';
+      return callGemini(msgs, function(bl){
+        var live = bl.filter(function(b){ return b && b.type === 'text' && b.text; }).map(function(b){ return b.text; }).join('\n\n');
+        var shown = (finalText ? finalText + '\n\n' : '') + live;
+        if(!raf){ raf = requestAnimationFrame(function(){ raf = 0; renderAnswer(bubble, shown || ' ', false); scroll(); }); }
+      }, function(w){ var sp = document.createElement('span'); sp.textContent = w; toolsEl.appendChild(sp); }).then(function(res){
+        if(raf){ cancelAnimationFrame(raf); raf = 0; }
+        // text of this turn
+        var texts = res.blocks.filter(function(b){ return b && b.type === 'text' && b.text; }).map(function(b){ return b.text; });
+        thisText = texts.join('\n\n');
+        if(thisText){ finalText = (finalText ? finalText + '\n\n' : '') + thisText; renderAnswer(bubble, finalText, false); scroll(); }
+        var content = res.blocks.filter(function(b){ return b && ((b.type === 'text' && b.text) || b.type === 'tool_use'); }).map(function(b){ return b.type === 'text' ? {type:'text', text:b.text} : {type:'tool_use', id:b.id, name:b.name, input:b.input, raw:b.raw}; });
+        if(res.stop !== 'tool_use'){ return res; }
+        msgs.push({role:'assistant', content:content});
+        var calls = content.filter(function(b){ return b.type === 'tool_use'; });
+        calls.forEach(function(c){ var s = document.createElement('span'); s.textContent = (TOOL_LABEL[c.name] || c.name) + (c.input && (c.input.universe || c.input.file || (c.input.symbols && c.input.symbols.join(',')) || c.input.name) ? ': ' + (c.input.universe || c.input.file || (c.input.symbols && c.input.symbols.join(',')) || c.input.name) : ''); toolsEl.appendChild(s); });
+        return Promise.all(calls.map(function(c){ return runTool(c.name, c.input).then(function(r){ return {type:'tool_result', tool_use_id:c.id, name:c.name, content:r}; }); })).then(function(results){
+          msgs.push({role:'user', content:results});
+          return step();
+        });
+      });
+    }
+    step().then(function(){
+      if(raf){ cancelAnimationFrame(raf); raf = 0; }
+      if(!finalText) finalText = '(The agent returned no text. Try asking again.)';
+      renderAnswer(bubble, finalText, true);
+      history.push({role:'user', content:text}, {role:'assistant', content:finalText});
+      history = history.slice(-24);
+      try{ localStorage.setItem('rh-agent-hist', JSON.stringify(history)); }catch(e){}
+    }).catch(function(e){
+      var m = String(e && e.message || e);
+      if(/Failed to fetch|NetworkError|Load failed/i.test(m)) m += '  - the page could not reach the Worker. Check the Worker address in Settings, and that ALLOWED_ORIGIN in Cloudflare is exactly https://rhtech26.github.io';
+      bubble.querySelector('.ag-body').innerHTML = '<span style="color:var(--bad)">' + esc(m) + '</span>';
+      if(/401|token/i.test(m)) setStatus('off', 'Wrong token');
+    }).then(function(){ busy = false; $('ag-send').disabled = false; $('ag-q').focus(); });
+  }
+
+  // ---------------------------------------------------------------- quick prompts
+  var QUICK = [
+    ['What matters today?', 'Give me today\'s picture in plain words: market regime, breadth, sector rotation, anything flagged in the models and portfolios, and what to look at first.'],
+    ['Strongest confluence stocks', 'Find stocks above Rs 2,000 crore market cap where several of my signals agree: RRG Leading, on the buy watchlist, weekly Dow bullish, Mansfield stage 2, and a fresh breakout. Show the best 15 with the signals that agree and their growth and valuation.'],
+    ['Sector rotation', 'Which sectors are Improving or newly Leading in the RRG against Nifty 500, and which Leading stocks sit inside them? Keep it to the five best sectors.'],
+    ['Core-Satellite regime now', 'What regime is the Core-Satellite multi-asset model in today, what is the asset mix, and what would have to change for the regime to switch? Use the 14% volatility line and the 200-day average.'],
+    ['Held names losing strength', 'Look at the open positions in my long-term and short-term model portfolios. Which are losing strength (RRG Weakening or Lagging, weekly Dow bearish, exit flagged)? Anything I should review?'],
+    ['Quant models agree', 'Which stocks are held by the most Quant Scan models right now in the stocks universe, and do they also pass my technical signals?'],
+    ['Explain a stock...', '__FILL__Give me the full picture on '],
+    ['Draft Technical View...', '__FILL__Draft a short Technical View note (my weekly report style: trend, relative strength, levels, what would change the view) for ']
+  ];
+  var qEl = $('ag-quick');
+  QUICK.forEach(function(q){ var b = document.createElement('button'); b.type = 'button'; b.className = 'ag-chip'; b.textContent = q[0]; b.onclick = function(){ if(q[1].indexOf('__FILL__') === 0){ var t = $('ag-q'); t.value = q[1].slice(8); t.focus(); } else ask(q[1]); }; qEl.appendChild(b); });
+
+  // ---------------------------------------------------------------- brief card
+  function loadBrief(){
+    var el = $('ag-brief');
+    getJSON('brief.json').then(function(b){
+      var h = '<h3>Morning brief <span class="ag-tag' + (b.ai ? ' ai' : '') + '">' + (b.ai ? 'written by Gemini' : 'facts only') + ' · ' + esc(b.generated || '') + '</span></h3>';
+      h += '<div class="hl">' + esc(b.headline || '') + '</div>';
+      if(b.regime) h += '<p class="rg">' + esc(b.regime) + '</p>';
+      (b.sections || []).forEach(function(s){ h += '<h4>' + esc(s.title) + '</h4><ul>' + (s.bullets || []).map(function(x){ return '<li>' + inl(x) + '</li>'; }).join('') + '</ul>'; });
+      if((b.watchlist || []).length){ h += '<h4>Worth a look <small style="color:var(--muted);font-weight:400">(click to ask)</small></h4><div class="ag-chips">' + b.watchlist.map(function(w){ return '<button type="button" class="ag-chip" data-sym="' + esc(w.symbol) + '" title="' + esc(w.why || '') + '">' + esc(w.symbol) + '</button>'; }).join('') + '</div>'; }
+      if(b.check_first) h += '<h4>Check first</h4><p class="rg" style="margin:0">' + esc(b.check_first) + '</p>';
+      if(b.caveats) h += '<div class="ag-note">' + esc(b.caveats) + '</div>';
+      el.innerHTML = h;
+      el.querySelectorAll('[data-sym]').forEach(function(x){ x.onclick = function(){ ask('Give me the full picture on ' + x.dataset.sym + ': trend, relative strength, fundamentals, which models and portfolios hold it, and what would make me wrong.'); }; });
+    }).catch(function(){ el.innerHTML = '<h3>Morning brief</h3><div class="ag-note">No brief yet. In GitHub open Actions, choose <b>Update RH AI Agent data</b> and press Run workflow. It also runs by itself at 8:00 AM IST.</div>'; });
+    getJSON('catalog.json').then(function(c){ $('ag-built').textContent = c.built; }).catch(function(){});
+  }
+
+  // ---------------------------------------------------------------- settings
+  function setStatus(kind, text){ $('ag-dot').className = 'ag-dot ' + (kind || ''); $('ag-stat').textContent = text; }
+  function openSettings(msg){ $('ag-url').value = cfg.url; $('ag-tok').value = cfg.token; $('ag-test').textContent = msg || ''; $('ag-modal').classList.add('show'); }
+  function ping(url, tok){
+    return fetch(url.replace(/\/+$/, '') + '/ping', {headers:{'Authorization':'Bearer ' + tok}}).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error || r.status); return j; }); });
+  }
+  $('ag-set').onclick = function(){ openSettings(); };
+  $('ag-cancel').onclick = function(){ $('ag-modal').classList.remove('show'); };
+  $('ag-try').onclick = function(){ $('ag-test').textContent = 'Testing ...'; ping($('ag-url').value.trim(), $('ag-tok').value.trim()).then(function(j){ fillModels(j.models); $('ag-test').textContent = j.key_set ? (j.key_ok === false ? 'Connected, but Google rejected the Gemini key (' + (j.note || 'check it') + ').' : 'Connected. The Gemini key works.' + (j.models && j.models.length ? ' ' + j.models.length + ' models available.' : '')) : 'Connected, but GEMINI_API_KEY is not set in Cloudflare yet.'; }).catch(function(e){ $('ag-test').textContent = 'Could not connect: ' + (e.message || e); }); };
+  $('ag-save').onclick = function(){ cfg.url = $('ag-url').value.trim(); cfg.token = $('ag-tok').value.trim(); try{ localStorage.setItem('rh-agent-cfg', JSON.stringify(cfg)); }catch(e){} $('ag-modal').classList.remove('show'); check(); };
+  $('ag-model').value = cfg.model;
+  $('ag-model').onchange = function(){ cfg.model = this.value; try{ localStorage.setItem('rh-agent-cfg', JSON.stringify(cfg)); }catch(e){} };
+  function fillModels(list){
+    if(!list || !list.length) return;
+    var sel = $('ag-model'), rank = function(n){ return /flash/.test(n) && !/lite/.test(n) ? 0 : /lite/.test(n) ? 1 : /pro/.test(n) ? 2 : 3; };
+    list = list.slice().sort(function(a, b){ return rank(a) - rank(b) || (a < b ? 1 : -1); });
+    sel.innerHTML = list.map(function(n){ var lab = n.replace(/^gemini-/, 'Gemini ').replace(/-preview$/, ' (preview)').replace(/-/g, ' '); return '<option value="' + n + '">' + lab + (/pro/.test(n) ? ' - may need paid plan' : '') + '</option>'; }).join('');
+    if(list.indexOf(cfg.model) < 0){ cfg.model = list[0]; try{ localStorage.setItem('rh-agent-cfg', JSON.stringify(cfg)); }catch(e){} }
+    sel.value = cfg.model;
+  }
+  function check(){
+    if(!cfg.url || !cfg.token){ setStatus('', 'Not connected'); return; }
+    ping(cfg.url, cfg.token).then(function(j){ fillModels(j.models); setStatus(j.key_set && j.key_ok !== false ? 'on' : 'off', !j.key_set ? 'Gemini key missing in Cloudflare' : j.key_ok === false ? 'Gemini key rejected' : 'Connected'); }).catch(function(e){ setStatus('off', /token/i.test(String(e && e.message)) ? 'Wrong token' : 'Cannot connect'); });
+  }
+  $('ag-new').onclick = function(){ if(busy) return; history = []; try{ localStorage.removeItem('rh-agent-hist'); }catch(e){} log.innerHTML = ''; welcome(); };
+  $('ag-send').onclick = function(){ var t = $('ag-q'); var v = t.value; t.value = ''; t.style.height = ''; ask(v); };
+  $('ag-q').addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); $('ag-send').click(); } });
+  $('ag-q').addEventListener('input', function(){ this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 140) + 'px'; });
+  $('ag-modal').addEventListener('click', function(e){ if(e.target === this) this.classList.remove('show'); });
+
+  function welcome(){
+    var d = document.createElement('div'); d.className = 'ag-msg a';
+    d.innerHTML = '<div class="ag-body">' + md('Hello Vishwas. I can search your scanners, quant models, model portfolios and fundamentals, and explain what I find.\n\nTry a button above, or ask in your own words, for example:\n- *Which Nifty 500 stocks are RRG Leading with a fresh 52-week-high breakout and forward EPS growth above 20%?*\n- *Compare the low-churn Core-Satellite model with the CatBoost model since 2018.*\n- *Why is the multi-asset equity weight what it is today?*') + '</div>';
+    log.appendChild(d);
+  }
+  function restore(){
+    if(!history.length){ welcome(); return; }
+    history.forEach(function(m){ if(m.role === 'user') addUser(m.content); else { var b = addAssistant(); b.querySelector('.ag-tools').remove(); renderAnswer(b, m.content, true); } });
+    addNote('Earlier conversation restored. Press New chat to clear.');
+  }
+
+  // start when the tab is opened the first time
+  function start(){ if(started) return; started = true; loadBrief(); check(); restore(); }
+  document.querySelectorAll('[data-panel="agent"],[data-goto="agent"]').forEach(function(b){ b.addEventListener('click', start); });
+  if(document.getElementById('panel-agent').classList.contains('active')) start();
+})();
+</script>
+</section>
+
 <section class="panel" id="panel-rhgo">
   <div class="rg" id="rg-root">
     <div class="rg-bar"></div>
