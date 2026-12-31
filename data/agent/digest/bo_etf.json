@@ -1,1 +1,1 @@
-{"file":"bo_etf.json","meta":{"updated":"30 Dec 2026, 13:45 IST","data_date":"2026-12-30","scanned":3929,"failed":315,"params":{"options":[3,5,8],"window":20}},"keys":{"updated":"str(22)","data_date":"str(10)","scanned":"int","failed":"int","params":"dict(2)","variants":"dict(3)"}}
+{"file":"bo_etf.json","meta":{"updated":"31 Dec 2026, 13:42 IST","data_date":"2026-12-31","scanned":3931,"failed":313,"params":{"options":[3,5,8],"window":20}},"keys":{"updated":"str(22)","data_date":"str(10)","scanned":"int","failed":"int","params":"dict(2)","variants":"dict(3)"}}
