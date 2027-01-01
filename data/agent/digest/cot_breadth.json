@@ -1,1 +1,1 @@
-{"file":"cot_breadth.json","meta":{"updated":"01 Jan 2027, 00:33 IST","params":{"options":[3,5,8],"years":25,"failed":2,"stocks":498}},"keys":{"updated":"str(22)","params":"dict(4)","dates":"list(6087)","indices":"dict(4)","sp500_ad":"dict(6)"}}
+{"file":"cot_breadth.json","meta":{"updated":"02 Jan 2027, 00:35 IST","params":{"options":[3,5,8],"years":25,"failed":3,"stocks":497}},"keys":{"updated":"str(22)","params":"dict(4)","dates":"list(6088)","indices":"dict(4)","sp500_ad":"dict(6)"}}

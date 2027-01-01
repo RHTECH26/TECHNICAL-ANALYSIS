@@ -1,1 +1,1 @@
-{"file":"quality_fields.json","meta":{"updated":"2026-12-31 20:15 UTC","missing":["icr","op_g1","op_g5","pledge","promoter"],"all_fields_seen":3788},"keys":{"updated":"str(20)","found":"dict(26)","missing":"list(5)","all_fields_seen":"int"}}
+{"file":"quality_fields.json","meta":{"updated":"2027-01-01 20:32 UTC","missing":["icr","op_g1","op_g5","pledge","promoter"],"all_fields_seen":3788},"keys":{"updated":"str(20)","found":"dict(26)","missing":"list(5)","all_fields_seen":"int"}}
