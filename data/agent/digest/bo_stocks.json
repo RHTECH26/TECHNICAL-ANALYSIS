@@ -1,1 +1,1 @@
-{"file":"bo_stocks.json","meta":{"updated":"02 Jan 2027, 01:19 IST","data_date":"2027-01-01","scanned":2306,"failed":250,"params":{"options":[3,5,8],"window":20}},"keys":{"updated":"str(22)","data_date":"str(10)","scanned":"int","failed":"int","params":"dict(2)","variants":"dict(3)"}}
+{"file":"bo_stocks.json","meta":{"updated":"02 Jan 2027, 13:28 IST","data_date":"2027-01-01","scanned":2307,"failed":249,"params":{"options":[3,5,8],"window":20}},"keys":{"updated":"str(22)","data_date":"str(10)","scanned":"int","failed":"int","params":"dict(2)","variants":"dict(3)"}}
